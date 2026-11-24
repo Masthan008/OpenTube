@@ -621,6 +621,12 @@ class Media3MusicService : MediaLibraryService() {
             }
         }
 
+        lifecycleScope.launch {
+            prefs.skipSilenceEnabled.collect { isEnabled ->
+                player.skipSilenceEnabled = isEnabled
+            }
+        }
+
         player.addListener(
             object : Player.Listener {
                 override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
