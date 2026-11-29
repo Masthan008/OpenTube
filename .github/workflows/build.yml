@@ -116,10 +116,12 @@ jobs:
       # Instrumentation tests are not executed in CI, but they must still
       # compile: breakage here otherwise lands on main unnoticed.
       - name: Run unit tests and compile instrumentation tests
-        run: >
-          ./gradlew :app:testGithubDebugUnitTest :app:testFossDebugUnitTest
-          :app:compileGithubDebugAndroidTestKotlin
-          --build-cache --stacktrace --no-configuration-cache
+        run: |
+          ./gradlew :app:testGithubDebugUnitTest --build-cache --stacktrace --no-configuration-cache
+          ./gradlew --stop
+          ./gradlew :app:testFossDebugUnitTest --build-cache --stacktrace --no-configuration-cache
+          ./gradlew --stop
+          ./gradlew :app:compileGithubDebugAndroidTestKotlin --build-cache --stacktrace --no-configuration-cache
 
   lint:
     name: Lint
@@ -258,10 +260,10 @@ jobs:
       # initWith(release), so regular runs build nightly in their place.
       - name: Build CI APKs
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        run: >
-          ./gradlew :app:assembleGithubNightly :app:assembleFossRelease
-          ${{ github.event_name == 'pull_request' && '-Pflow.prBuild=true' || '' }}
-          --build-cache --stacktrace --no-configuration-cache
+        run: |
+          ./gradlew :app:assembleGithubNightly ${{ github.event_name == 'pull_request' && '-Pflow.prBuild=true' || '' }} --build-cache --stacktrace --no-configuration-cache
+          ./gradlew --stop
+          ./gradlew :app:assembleFossRelease ${{ github.event_name == 'pull_request' && '-Pflow.prBuild=true' || '' }} --build-cache --stacktrace --no-configuration-cache
         env:
           STORE_PASSWORD: ${{ env.STORE_PASSWORD }}
           KEY_ALIAS: ${{ env.KEY_ALIAS }}
