@@ -21,13 +21,21 @@ jobs:
     timeout-minutes: 60
 
     steps:
+      - name: Expand swap space
+        run: |
+          sudo fallocate -l 8G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -67,14 +75,17 @@ jobs:
           fi
 
       - name: Assemble GitHub Release APKs
-        run: ./gradlew :app:assembleGithubRelease --build-cache --stacktrace
+        run: ./gradlew :app:assembleGithubRelease --build-cache --stacktrace --no-configuration-cache
         env:
           STORE_PASSWORD: ${{ env.STORE_PASSWORD }}
           KEY_ALIAS: ${{ env.KEY_ALIAS }}
           KEY_PASSWORD: ${{ env.KEY_PASSWORD }}
 
+      - name: Free memory between flavor builds
+        run: ./gradlew --stop
+
       - name: Assemble FOSS Release APKs
-        run: ./gradlew :app:assembleFossRelease --build-cache --stacktrace
+        run: ./gradlew :app:assembleFossRelease --build-cache --stacktrace --no-configuration-cache
         env:
           STORE_PASSWORD: ${{ env.STORE_PASSWORD }}
           KEY_ALIAS: ${{ env.KEY_ALIAS }}
