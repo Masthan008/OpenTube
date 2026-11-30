@@ -11,6 +11,10 @@ import io.github.aedev.flow.sharetogether.model.RoomRole
 import io.github.aedev.flow.sharetogether.model.ShareTogetherFrame
 import io.github.aedev.flow.sharetogether.model.SyncMediaState
 import io.github.aedev.flow.sharetogether.net.NostrRelayPool
+import io.github.aedev.flow.sharetogether.player.ShareTogetherSyncEngine
+import io.github.aedev.flow.sharetogether.voice.VoiceFrames
+import io.github.aedev.flow.sharetogether.voice.VoicePlayer
+import io.github.aedev.flow.sharetogether.voice.VoiceRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,6 +86,10 @@ object ShareTogetherManager {
     private var hostBroadcastJob: Job? = null
     private var joinKnockJob: Job? = null
     private var heartbeatJob: Job? = null
+    private var voicePlayer: VoicePlayer? = null
+    private var voiceRecorder: VoiceRecorder? = null
+    private var currentClipId = UUID.randomUUID().toString().take(12)
+    private var voiceSeq = 0
 
     val isRoomActive: Boolean
         get() = _session.value != null
@@ -131,6 +139,7 @@ object ShareTogetherManager {
 
         _session.value = newSession
         _members.value = listOf(hostMember)
+        context?.applicationContext?.let { voicePlayer = VoicePlayer(it) }
         _chatMessages.value =
             listOf(
                 RoomChatMessage(
@@ -232,6 +241,7 @@ object ShareTogetherManager {
                 isMuted = _isMicMuted.value,
             )
         _members.value = listOf(myMember)
+        context?.applicationContext?.let { voicePlayer = VoicePlayer(it) }
         _chatMessages.value =
             listOf(
                 RoomChatMessage(
@@ -420,12 +430,31 @@ object ShareTogetherManager {
                         _members.value.map { m ->
                             if (m.id == frame.memberId) m.copy(isMuted = frame.isMuted, isSpeaking = frame.isSpeaking) else m
                         }
+                    publishFrame(frame)
+                }
+
+                is ShareTogetherFrame.VoiceAudioChunk -> {
+                    if (frame.memberId != currentSession.myMemberId) {
+                        publishFrame(frame)
+                    }
+                    val myId = currentSession.myMemberId
+                    if (!_isDeafened.value && frame.memberId != myId) {
+                        if (voicePlayer == null) {
+                            voicePlayer = VoicePlayer(io.github.aedev.flow.FlowApplication.appContext)
+                        }
+                        voicePlayer?.playChunk(frame.clipId, frame.cfg, frame.data, frame.isLast)
+                        _members.value =
+                            _members.value.map { m ->
+                                if (m.id == frame.memberId) m.copy(isSpeaking = !frame.isLast) else m
+                            }
+                    }
                 }
 
                 is ShareTogetherFrame.SyncMedia -> {
                     if (currentSession.controlMode == RoomControlMode.PARTY) {
                         _remoteMediaState.value = frame.mediaState
                         publishFrame(frame)
+                        ShareTogetherSyncEngine.applyRemoteMedia(frame.mediaState)
                     }
                 }
 
@@ -479,6 +508,7 @@ object ShareTogetherManager {
                                 )
                         }
                     _members.value = safeMembers
+                    _session.value = cur?.copy(controlMode = frame.controlMode)
                     if (frame.mediaState != null) {
                         _remoteMediaState.value = frame.mediaState
                     }
@@ -535,6 +565,20 @@ object ShareTogetherManager {
                         }
                 }
 
+                is ShareTogetherFrame.VoiceAudioChunk -> {
+                    val myId = _session.value?.myMemberId
+                    if (!_isDeafened.value && frame.memberId != myId) {
+                        if (voicePlayer == null) {
+                            voicePlayer = VoicePlayer(io.github.aedev.flow.FlowApplication.appContext)
+                        }
+                        voicePlayer?.playChunk(frame.clipId, frame.cfg, frame.data, frame.isLast)
+                        _members.value =
+                            _members.value.map { m ->
+                                if (m.id == frame.memberId) m.copy(isSpeaking = !frame.isLast) else m
+                            }
+                    }
+                }
+
                 is ShareTogetherFrame.SyncMedia -> {
                     _remoteMediaState.value = frame.mediaState
                 }
@@ -586,6 +630,11 @@ object ShareTogetherManager {
         relayPool = null
         activeSecretKey = null
         activeTopicTag = null
+
+        voiceRecorder?.stop()
+        voiceRecorder = null
+        voicePlayer?.stop()
+        voicePlayer = null
 
         _session.value = null
         _members.value = emptyList()
@@ -690,6 +739,14 @@ object ShareTogetherManager {
                 }
             }
 
+        if (newMute) {
+            voiceRecorder?.muted = true
+            voiceRecorder?.stop()
+            voiceRecorder = null
+        } else {
+            startVoiceRecording()
+        }
+
         val voiceFrame =
             ShareTogetherFrame.VoiceStatus(
                 memberId = currentSession.myMemberId,
@@ -699,11 +756,56 @@ object ShareTogetherManager {
         publishFrame(voiceFrame)
     }
 
+    private fun startVoiceRecording() {
+        voiceRecorder?.stop()
+        currentClipId = UUID.randomUUID().toString().take(12)
+        voiceSeq = 0
+
+        val recorder =
+            VoiceRecorder(
+                onSpeaking = { isTalking ->
+                    val s = _session.value ?: return@VoiceRecorder
+                    _members.value =
+                        _members.value.map { m ->
+                            if (m.id == s.myMemberId) m.copy(isSpeaking = isTalking) else m
+                        }
+                    publishFrame(ShareTogetherFrame.VoiceStatus(s.myMemberId, isMuted = false, isSpeaking = isTalking))
+                },
+                onPiece = { cfg, frames, ms, isLast ->
+                    val s = _session.value ?: return@VoiceRecorder
+                    val dataStr = android.util.Base64.encodeToString(VoiceFrames.pack(frames), android.util.Base64.NO_WRAP)
+                    val cfgStr = cfg?.let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) }
+                    val chunk =
+                        ShareTogetherFrame.VoiceAudioChunk(
+                            memberId = s.myMemberId,
+                            clipId = currentClipId,
+                            seq = voiceSeq++,
+                            cfg = cfgStr,
+                            data = dataStr,
+                            isLast = isLast,
+                            durationMs = ms,
+                        )
+                    publishFrame(chunk)
+                    if (isLast) {
+                        currentClipId = UUID.randomUUID().toString().take(12)
+                        voiceSeq = 0
+                    }
+                },
+            )
+        if (recorder.start()) {
+            voiceRecorder = recorder
+        }
+    }
+
     /**
      * Toggle deafen (mute incoming voice audio).
      */
     fun toggleDeafen() {
-        _isDeafened.value = !_isDeafened.value
+        val newDeafen = !_isDeafened.value
+        _isDeafened.value = newDeafen
+        if (newDeafen) {
+            voicePlayer?.stop()
+        }
     }
 
     /**

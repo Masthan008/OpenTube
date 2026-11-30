@@ -36,7 +36,7 @@ fun ShareTogetherReactionOverlay(modifier: Modifier = Modifier) {
     if (reactions.isEmpty()) return
 
     Box(
-        modifier = modifier.fillMaxSize().padding(end = 24.dp, bottom = 96.dp),
+        modifier = modifier.fillMaxSize().padding(end = 16.dp, bottom = 8.dp),
         contentAlignment = Alignment.BottomEnd,
     ) {
         reactions.forEach { reaction ->

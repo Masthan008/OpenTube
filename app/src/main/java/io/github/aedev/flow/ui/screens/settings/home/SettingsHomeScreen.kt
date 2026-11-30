@@ -84,7 +84,6 @@ internal fun SettingsHomeScreen(
         query = ""
         val page = DestinationIndex.destinationOf(entry)
         when {
-            entry.key == HomeIndex.support.key -> onOpenDonations()
             entry.key == HomeIndex.checkForUpdates.key -> viewModel.checkForUpdates()
             page != null -> onOpen(SettingsTarget(page))
             entry.destination == SettingsDestination.HOME -> highlight = entry.key

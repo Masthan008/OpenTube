@@ -301,10 +301,12 @@ object EnhancedMusicPlayerManager {
 
     fun initialize(
         context: Context,
-        isDownloaded: suspend (videoId: String) -> Boolean,
+        isDownloadedCheck: (suspend (videoId: String) -> Boolean)? = null,
     ) {
+        if (isDownloadedCheck != null) {
+            this.isDownloaded = isDownloadedCheck
+        }
         if (isInitialized) return
-        this.isDownloaded = isDownloaded
         appContext = context.applicationContext
         isInitialized = true
 

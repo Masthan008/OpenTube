@@ -149,6 +149,9 @@ class FlowApplication :
         appLock.install()
         YouTube.cacheDirectory = cacheDir.resolve("innertube_http_cache")
 
+        io.github.aedev.flow.player.EnhancedMusicPlayerManager
+            .initialize(this)
+
         DiscordPresenceRuntime.initialize(this, okHttpClient)
 
         val playerPreferences = PlayerPreferences(this)

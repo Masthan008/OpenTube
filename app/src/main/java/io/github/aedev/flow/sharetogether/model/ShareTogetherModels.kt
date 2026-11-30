@@ -129,6 +129,18 @@ sealed class ShareTogetherFrame {
     ) : ShareTogetherFrame()
 
     @Serializable
+    @SerialName("voice_chunk")
+    data class VoiceAudioChunk(
+        val memberId: String,
+        val clipId: String,
+        val seq: Int,
+        val cfg: String?,
+        val data: String,
+        val isLast: Boolean,
+        val durationMs: Long,
+    ) : ShareTogetherFrame()
+
+    @Serializable
     @SerialName("update_control_mode")
     data class UpdateControlMode(
         val mode: RoomControlMode,

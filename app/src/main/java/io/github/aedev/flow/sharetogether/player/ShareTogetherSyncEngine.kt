@@ -38,13 +38,13 @@ object ShareTogetherSyncEngine {
     fun start() {
         stop()
 
-        // 1. Host broadcasting loop
+        // 1. Host broadcasting loop (Only the room HOST broadcasts the master sync clock)
         hostBroadcastJob =
             scope.launch {
                 while (true) {
                     delay(1200)
                     val session = ShareTogetherManager.session.value ?: continue
-                    if (session.role != RoomRole.HOST && session.controlMode == RoomControlMode.HOST_DJ) {
+                    if (session.role != RoomRole.HOST) {
                         continue
                     }
 
@@ -137,13 +137,16 @@ object ShareTogetherSyncEngine {
         applyRemoteMedia(remote)
     }
 
-    private fun applyRemoteMedia(remote: SyncMediaState) {
+    fun applyRemoteMedia(remote: SyncMediaState) {
         if (remote.mediaId.isBlank()) return
 
         val elapsedTime = (System.currentTimeMillis() - remote.timestamp).coerceAtLeast(0L)
         val expectedPosition = remote.positionMs + if (remote.isPlaying) elapsedTime else 0L
 
         if (remote.isMusic) {
+            // Stop/pause video playback so audio does not conflict
+            EnhancedPlayerManager.getInstance().pause()
+
             val localTrack = EnhancedMusicPlayerManager.currentTrack.value
 
             // 1. If song changed or not loaded, load and play the track!
@@ -206,6 +209,9 @@ object ShareTogetherSyncEngine {
                 }
             }
         } else {
+            // Stop/pause music playback so video plays cleanly
+            EnhancedMusicPlayerManager.pause()
+
             // Video sync
             val localVideo = GlobalPlayerState.currentVideo.value
 

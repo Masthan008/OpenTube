@@ -18,9 +18,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -114,128 +117,117 @@ fun ShareTogetherSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {
-        Box(
+        Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .imePadding(),
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-            ) {
-                val currentSession = session
-                if (currentSession == null) {
-                    // Not in room: Create or Join
-                    UnjoinedRoomContent(
-                        hasProfileName = hasProfileName,
-                        userName = userName,
-                        avatarId = avatarId,
-                        isConnecting = isConnecting,
-                        joinCodeInput = joinCodeInput,
-                        onJoinCodeChange = { joinCodeInput = it },
-                        onRequireProfile = onRequireProfile,
-                        onCreateRoom = {
-                            ShareTogetherManager.createRoom(
-                                context = context,
-                                hostName = userName,
-                                avatarId = avatarId,
-                            )
-                        },
-                        onJoinRoom = { code ->
-                            ShareTogetherManager.joinRoom(
-                                context = context,
-                                roomCodeOrAddress = code,
-                                memberName = userName,
-                                avatarId = avatarId,
-                            )
-                        },
-                    )
-                } else {
-                    // Active Room Session
-                    ActiveRoomHeader(
-                        session = currentSession,
-                        connectedRelays = connectedRelays,
-                        onCopyCode = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            val copyText = currentSession.roomCode
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Share Together Code", copyText))
-                            Toast
-                                .makeText(
-                                    context,
-                                    "${context.getString(R.string.share_together_copied)}: $copyText",
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                        },
-                        onLeave = {
-                            ShareTogetherManager.leaveRoom()
-                        },
-                    )
-
-                    Spacer(Modifier.height(12.dp))
-
-                    PrimaryTabRow(selectedTabIndex = selectedTab) {
-                        Tab(
-                            selected = selectedTab == 0,
-                            onClick = { selectedTab = 0 },
-                            text = { Text("${stringResource(R.string.share_together_members)} (${members.size})") },
+            val currentSession = session
+            if (currentSession == null) {
+                // Not in room: Create or Join
+                UnjoinedRoomContent(
+                    hasProfileName = hasProfileName,
+                    userName = userName,
+                    avatarId = avatarId,
+                    isConnecting = isConnecting,
+                    joinCodeInput = joinCodeInput,
+                    onJoinCodeChange = { joinCodeInput = it },
+                    onRequireProfile = onRequireProfile,
+                    onCreateRoom = {
+                        ShareTogetherManager.createRoom(
+                            context = context,
+                            hostName = userName,
+                            avatarId = avatarId,
                         )
-                        Tab(
-                            selected = selectedTab == 1,
-                            onClick = { selectedTab = 1 },
-                            text = { Text(stringResource(R.string.share_together_chat)) },
+                    },
+                    onJoinRoom = { code ->
+                        ShareTogetherManager.joinRoom(
+                            context = context,
+                            roomCodeOrAddress = code,
+                            memberName = userName,
+                            avatarId = avatarId,
                         )
-                    }
+                    },
+                )
+            } else {
+                // Active Room Session
+                ActiveRoomHeader(
+                    session = currentSession,
+                    connectedRelays = connectedRelays,
+                    onCopyCode = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val copyText = currentSession.roomCode
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Share Together Code", copyText))
+                        Toast
+                            .makeText(
+                                context,
+                                "${context.getString(R.string.share_together_copied)}: $copyText",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                    },
+                    onLeave = {
+                        ShareTogetherManager.leaveRoom()
+                    },
+                )
 
-                    Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp))
 
-                    when (selectedTab) {
-                        0 -> {
-                            RoomMembersTab(
-                                session = currentSession,
-                                members = members,
-                                isMicMuted = isMicMuted,
-                                isDeafened = isDeafened,
-                                onToggleMic = { ShareTogetherManager.toggleMicMute() },
-                                onToggleDeafen = { ShareTogetherManager.toggleDeafen() },
-                                onToggleControlMode = {
-                                    val next =
-                                        if (currentSession.controlMode == RoomControlMode.PARTY) {
-                                            RoomControlMode.HOST_DJ
-                                        } else {
-                                            RoomControlMode.PARTY
-                                        }
-                                    ShareTogetherManager.setControlMode(next)
-                                },
-                                onKickMember = { memberId ->
-                                    ShareTogetherManager.kickMember(memberId)
-                                },
-                            )
-                        }
-
-                        1 -> {
-                            RoomChatTab(
-                                messages = messages,
-                                chatInput = chatInput,
-                                onChatInputChange = { chatInput = it },
-                                onSendChat = {
-                                    ShareTogetherManager.sendChatMessage(chatInput)
-                                    chatInput = ""
-                                },
-                                onSendReaction = { emoji ->
-                                    ShareTogetherManager.sendEmojiReaction(emoji)
-                                },
-                            )
-                        }
-                    }
+                PrimaryTabRow(selectedTabIndex = selectedTab) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        text = { Text("${stringResource(R.string.share_together_members)} (${members.size})") },
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = { Text(stringResource(R.string.share_together_chat)) },
+                    )
                 }
 
-                Spacer(Modifier.height(24.dp))
-            }
+                Spacer(Modifier.height(12.dp))
 
-            ShareTogetherReactionOverlay()
+                when (selectedTab) {
+                    0 -> {
+                        RoomMembersTab(
+                            session = currentSession,
+                            members = members,
+                            isMicMuted = isMicMuted,
+                            isDeafened = isDeafened,
+                            onToggleMic = { ShareTogetherManager.toggleMicMute() },
+                            onToggleDeafen = { ShareTogetherManager.toggleDeafen() },
+                            onToggleControlMode = {
+                                val next =
+                                    if (currentSession.controlMode == RoomControlMode.PARTY) {
+                                        RoomControlMode.HOST_DJ
+                                    } else {
+                                        RoomControlMode.PARTY
+                                    }
+                                ShareTogetherManager.setControlMode(next)
+                            },
+                            onKickMember = { memberId ->
+                                ShareTogetherManager.kickMember(memberId)
+                            },
+                        )
+                    }
+
+                    1 -> {
+                        RoomChatTab(
+                            messages = messages,
+                            chatInput = chatInput,
+                            onChatInputChange = { chatInput = it },
+                            onSendChat = {
+                                ShareTogetherManager.sendChatMessage(chatInput)
+                                chatInput = ""
+                            },
+                            onSendReaction = { emoji ->
+                                ShareTogetherManager.sendEmojiReaction(emoji)
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -605,7 +597,7 @@ private fun RoomMembersTab(
 
         // Members List
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().height(220.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 340.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(members, key = { it.id }) { member ->
@@ -755,22 +747,35 @@ private fun RoomChatTab(
 
         Spacer(Modifier.height(8.dp))
 
-        // Chat message history
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxWidth().height(220.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        // Chat message history with floating reaction bursts inside it
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 180.dp, max = 340.dp),
         ) {
-            items(messages, key = { it.id }) { msg ->
-                ChatBubble(msg = msg)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(messages, key = { it.id }) { msg ->
+                    ChatBubble(msg = msg)
+                }
             }
+
+            ShareTogetherReactionOverlay(modifier = Modifier.matchParentSize())
         }
 
         Spacer(Modifier.height(8.dp))
 
         // Message input
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -780,7 +785,10 @@ private fun RoomChatTab(
                 placeholder = { Text(stringResource(R.string.share_together_chat_hint)) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.weight(1f),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 52.dp),
             )
 
             IconButton(
