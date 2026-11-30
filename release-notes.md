@@ -1,37 +1,28 @@
-# OpenTube v3.1.0
+# OpenTube v3.2.1
 
-**Release date:** 2026-11-21
+**Release date:** 2026-11-30
 **Status:** Stable
 **Developer:** Masthan Valli ([@Masthan008](https://github.com/Masthan008))
 
-Welcome to **OpenTube v3.1.0**!
-A major feature release introducing real-time multi-device co-watching and listening ("Share Together"), the Origin Island dynamic capsule player, the OpenAnimation fluid launch reveal, and enhanced playback responsiveness.
+Welcome to **OpenTube v3.2.1**!
+This release resolves in-app update installation issues on multiple mobile devices, introduces direct FileProvider installer fallback, and brings full compatibility with Android 17 and 16 KB memory page size architectures.
 
-## Highlights
+## What's New in OpenTube v3.2.1
 
-- **Share Together (Room-Based Co-Watching & Listening)**:
-  - Create and join rooms with simple 6-character room codes (`OT-XXXX`) or direct LAN/Wi-Fi connection.
-  - Zero-config automatic local network discovery via UDP multicast/broadcast and embedded WebSocket peer-to-peer transport.
-  - Synchronized YouTube video playback and music jam sessions across multiple devices with micro-speed drift correction.
-  - Real-time in-room text chat with custom user profile names and animated avatar badges.
-  - Live animated floating emoji reactions (❤️, 🔥, 👏, 🚀, 😂) with rising particle effects.
-  - Low-latency voice calling with microphone mute/unmute, deafen controls, speaking halo animations, and dynamic audio ducking (reduces media volume to 70% while members are speaking).
-  - Host DJ mode (host only controls playback) vs. Party mode (any member can queue and control playback).
+- **In-App Updater Fixes & ABI Compatibility**:
+  - Fixed APK asset selection algorithm in `GitHubRelease`: accurately matches device architecture (arm64-v8a, armeabi-v7a, x86_64, x86, or universal). Eliminates `INSTALL_FAILED_NO_MATCHING_ABIS` / `INSTALL_FAILED_UPDATE_INCOMPATIBLE` which caused the system error `"Android couldn't install the update. Try again"`.
+  - Added Android 14+ / 15+ / 16+ / 17 Background Activity Launch (BAL) permission mode (`MODE_BACKGROUND_ACTIVITY_START_ALLOWED`) so package installer confirmation dialogs display reliably without being dropped by the OS.
+  - Added `UPDATE_PACKAGES_WITHOUT_USER_ACTION` permission for seamless silent background updates on supported Android versions.
+  - Added automatic fallback to direct system Package Installer (`Intent.ACTION_VIEW` via secure `FileProvider`) if a session fails or is blocked by OEM security frameworks (HyperOS/MIUI, ColorOS, Knox, EMUI).
+  - Configured `<cache-path name="updates" path="updates/" />` in `shared_file_paths.xml` for FileProvider grants.
 
-- **Origin Island Capsule Player**:
-  - Interactive top-screen dynamic capsule inspired by OriginOS and Dynamic Island.
-  - Features spinning album vinyl discs, scrolling track titles, live animated 3-bar audio visualizer waves, and quick play/pause controls.
-  - Automatically activates when media is playing and smoothly dismisses with pause grace period.
-  - Configurable in Settings -> Appearance -> Origin Island.
+- **Android 17 & 16 KB Page Size Alignment**:
+  - Upgraded build configurations for Android 17 (API 37) compile SDK and Android 16/17 target SDK.
+  - Enabled 16 KB page size alignment for 64-bit native libraries (`useLegacyPackaging = false`), ensuring maximum performance and stability on next-generation Android devices.
 
-- **OpenAnimation Launch Dive**:
-  - Liquid geometric launch dive and reveal transition on cold starts.
-  - Hardware-accelerated graphics layer with customizable animation speed.
-
-- **Electric Sapphire & Obsidian Themes**:
-  - New high-contrast sapphire blue and pitch black AMOLED color palettes for enhanced battery life on OLED displays.
-
-- **Bug Fixes & Refinements**:
-  - Fixed multi-device room synchronization where participants were joining isolated sessions.
-  - Fixed Origin Island overlapping with active room indicators or staying on screen when paused.
-  - Streamlined release packaging and signing pipeline.
+- **Share Together Enhancements**:
+  - Fixed music audio stream resolution and auto-pause when switching media modes.
+  - Low-latency AAC-LC voice chat with automatic voice activity detection (VAD).
+  - Synchronized Party and Host DJ playback controls.
+  - Bottom-anchored chat input field with clean keyboard padding.
+  - Removed deprecated support and donation sections from Settings.

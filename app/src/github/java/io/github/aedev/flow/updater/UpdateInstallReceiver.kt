@@ -1,9 +1,11 @@
 package io.github.aedev.flow.updater
 
+import android.app.ActivityOptions
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.os.Build
 import android.util.Log
 import androidx.core.content.IntentCompat
 import dagger.hilt.android.AndroidEntryPoint
@@ -24,12 +26,27 @@ class UpdateInstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 installer.onEvent(InstallEvent.NeedsConfirmation)
                 IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)?.let { confirm ->
-                    context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val options =
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            @Suppress("DEPRECATION")
+                            ActivityOptions.makeBasic().apply {
+                                setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                            }.toBundle()
+                        } else {
+                            null
+                        }
+                    try {
+                        context.startActivity(confirm, options)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed to launch installer confirmation activity, falling back to direct install", e)
+                        installer.installDirectly()
+                    }
                 }
             }
 
             PackageInstaller.STATUS_SUCCESS -> {
-                Unit
+                // Success: package manager handles restarting/updating
             }
 
             PackageInstaller.STATUS_FAILURE_ABORTED -> {
@@ -37,8 +54,10 @@ class UpdateInstallReceiver : BroadcastReceiver() {
             }
 
             else -> {
-                Log.w(TAG, "Update install failed ($status): ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+                val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                Log.w(TAG, "Update install failed ($status): $message. Falling back to direct install.")
                 installer.onEvent(InstallEvent.Rejected)
+                installer.installDirectly()
             }
         }
     }

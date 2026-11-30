@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import androidx.core.content.FileProvider
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -122,6 +124,37 @@ class AppUpdateInstaller
         fun installPermissionIntent(): Intent =
             Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
 
+        /**
+         * Direct fallback that hands the downloaded APK directly to Android's PackageInstaller
+         * via FileProvider, bypassing session creation issues or OEM background restrictions.
+         */
+        fun installDirectly(version: String? = null): Boolean {
+            return try {
+                val file =
+                    if (version != null) {
+                        UpdateFiles.apkFile(context, version)
+                    } else {
+                        val dir = File(context.cacheDir, "updates")
+                        dir.listFiles { f -> f.extension == "apk" }?.maxByOrNull { it.lastModified() }
+                    } ?: return false
+
+                if (!file.exists()) return false
+
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                val intent =
+                    Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                context.startActivity(intent)
+                true
+            } catch (e: Exception) {
+                Log.e(TAG, "Direct APK install failed", e)
+                false
+            }
+        }
+
         /** Hands the verified APK to the system installer; [installPhase] follows the session from here. */
         suspend fun install(version: String) {
             onEvent(InstallEvent.Started)
@@ -156,11 +189,13 @@ class AppUpdateInstaller
                             )
                         session.commit(callback.intentSender)
                     }
-                } catch (e: IOException) {
-                    Log.w(TAG, "Could not hand the update to the installer", e)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Could not hand the update to the installer session, falling back to direct intent", e)
                     id?.let { runCatching { packageInstaller.abandonSession(it) } }
                     unwatch()
-                    onEvent(InstallEvent.Rejected)
+                    if (!installDirectly(version)) {
+                        onEvent(InstallEvent.Rejected)
+                    }
                 }
             }
         }

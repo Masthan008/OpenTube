@@ -7,10 +7,29 @@ import java.time.Instant
 
 private val ReleaseJson = Json { ignoreUnknownKeys = true }
 private const val SHA256_PREFIX = "sha256:"
-private const val FOSS_PREFIX = "flow-foss"
-private const val UNIVERSAL_APK = "flow.apk"
 private const val APK_SUFFIX = ".apk"
 private val NightlyApk = Regex("""flow-nightly-(\d+)\.apk""", RegexOption.IGNORE_CASE)
+private val KnownAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+
+private fun matchesAbi(assetName: String, abi: String): Boolean {
+    val lower = assetName.lowercase()
+    return when (abi.lowercase()) {
+        "arm64-v8a" -> lower.contains("arm64-v8a") || lower.contains("arm64")
+        "armeabi-v7a" -> lower.contains("armeabi-v7a") || lower.contains("armv7") || (lower.contains("armeabi") && !lower.contains("arm64"))
+        "x86_64" -> lower.contains("x86_64") || lower.contains("x86-64")
+        "x86" -> (lower.contains("x86") || lower.contains("i686")) && !lower.contains("x86_64") && !lower.contains("x86-64")
+        else -> lower.contains(abi.lowercase())
+    }
+}
+
+private fun isUniversalApk(assetName: String): Boolean {
+    val lower = assetName.lowercase()
+    if (!lower.endsWith(".apk")) return false
+    if (lower.contains("foss") || lower.contains("nightly")) return false
+    if (lower.contains("universal")) return true
+    if (lower == "flow.apk" || lower == "opentube.apk") return true
+    return KnownAbis.none { matchesAbi(lower, it) }
+}
 
 @Serializable
 internal data class GitHubRelease(
@@ -72,8 +91,8 @@ internal fun GitHubRelease.toNightlyReleaseIfNewer(currentRun: Int): AppRelease?
 }
 
 /**
- * The github-flavour APK for this device: the split build for its preferred ABI, else the universal
- * `flow.apk`, else any github APK. Foss builds are never picked; they are signed for other stores.
+ * The github-flavour APK for this device: the split build matching its preferred ABI, else the universal
+ * APK, else any github APK. Foss builds and nightlies are never picked for stable updates.
  */
 internal fun selectApk(
     assets: List<GitHubAsset>,
@@ -81,15 +100,32 @@ internal fun selectApk(
 ): GitHubAsset? {
     val github =
         assets.filter {
-            it.name.endsWith(APK_SUFFIX, ignoreCase = true) && !it.name.startsWith(FOSS_PREFIX, ignoreCase = true)
+            it.name.endsWith(APK_SUFFIX, ignoreCase = true) &&
+                !it.name.contains("foss", ignoreCase = true) &&
+                !NightlyApk.containsMatchIn(it.name)
         }
-    val splits = github.filter { asset -> supportedAbis.any { asset.name.equals("flow-$it.apk", ignoreCase = true) } }
-    if (splits.isNotEmpty()) {
-        return supportedAbis.firstNotNullOfOrNull { abi -> splits.firstOrNull { it.name.equals("flow-$abi.apk", ignoreCase = true) } }
-    }
-    val publishesSplits = github.any { it.name.startsWith("flow-", ignoreCase = true) }
-    if (publishesSplits && github.none { it.name.equals(UNIVERSAL_APK, ignoreCase = true) }) return null
-    return github.firstOrNull { it.name.equals(UNIVERSAL_APK, ignoreCase = true) } ?: github.firstOrNull()
+    if (github.isEmpty()) return null
+
+    // 1. Preferred split matching device's supported ABIs in order
+    val split =
+        supportedAbis.firstNotNullOfOrNull { abi ->
+            github.firstOrNull { matchesAbi(it.name, abi) }
+        }
+    if (split != null) return split
+
+    val hasSplits =
+        github.any { asset ->
+            KnownAbis.any { matchesAbi(asset.name, it) }
+        }
+
+    // 2. Universal build fallback
+    val universal = github.firstOrNull { isUniversalApk(it.name) }
+    if (universal != null) return universal
+
+    // 3. If splits were published and none match device ABI, do not install an incompatible architecture
+    if (hasSplits) return null
+
+    return github.firstOrNull()
 }
 
 private fun GitHubAsset.toReleaseApk(): ReleaseApk =

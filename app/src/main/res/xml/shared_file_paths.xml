@@ -9,4 +9,7 @@
     <cache-path
         name="lyrics"
         path="lyrics/" />
+    <cache-path
+        name="updates"
+        path="updates/" />
 </paths>

@@ -39,6 +39,38 @@ class GitHubReleaseTest {
     }
 
     @Test
+    fun `opentube release assets select correct abi for 32-bit and 64-bit devices`() {
+        val openTubeAssets = listOf(
+            asset("opentube-arm64-v8a.apk"),
+            asset("opentube-armeabi-v7a.apk"),
+            asset("opentube-x86_64.apk"),
+            asset("opentube-foss.apk"),
+            asset("opentube-foss-arm64-v8a.apk"),
+            asset("opentube.apk"),
+        )
+        // 64-bit ARM phone
+        assertThat(selectApk(openTubeAssets, listOf("arm64-v8a", "armeabi-v7a"))?.name).isEqualTo("opentube-arm64-v8a.apk")
+        // 32-bit ARM phone (was previously getting arm64 and failing install!)
+        assertThat(selectApk(openTubeAssets, listOf("armeabi-v7a"))?.name).isEqualTo("opentube-armeabi-v7a.apk")
+        // x86_64 emulator
+        assertThat(selectApk(openTubeAssets, listOf("x86_64"))?.name).isEqualTo("opentube-x86_64.apk")
+        // Unknown abi gets universal opentube.apk
+        assertThat(selectApk(openTubeAssets, listOf("mips"))?.name).isEqualTo("opentube.apk")
+    }
+
+    @Test
+    fun `gradle release assets select correct abi`() {
+        val gradleAssets = listOf(
+            asset("app-github-arm64-v8a-release.apk"),
+            asset("app-github-armeabi-v7a-release.apk"),
+            asset("app-github-universal-release.apk"),
+        )
+        assertThat(selectApk(gradleAssets, listOf("arm64-v8a", "armeabi-v7a"))?.name).isEqualTo("app-github-arm64-v8a-release.apk")
+        assertThat(selectApk(gradleAssets, listOf("armeabi-v7a"))?.name).isEqualTo("app-github-armeabi-v7a-release.apk")
+        assertThat(selectApk(gradleAssets, listOf("x86_64"))?.name).isEqualTo("app-github-universal-release.apk")
+    }
+
+    @Test
     fun `versions compare numerically and ignore the prefix and suffix`() {
         assertThat(AppVersions.isNewer("v2.10.0", "2.9.9")).isTrue()
         assertThat(AppVersions.isNewer("v2.2.5", "2.2.5-debug")).isFalse()
