@@ -3,6 +3,7 @@ package io.github.aedev.flow.sharetogether.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -16,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,6 +59,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -117,10 +123,28 @@ fun ShareTogetherSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            var parent = view.parent
+            while (parent != null && parent !is DialogWindowProvider) {
+                parent = parent.parent
+            }
+            val dialogWindow = (parent as? DialogWindowProvider)?.window
+            val previousMode = dialogWindow?.attributes?.softInputMode
+            dialogWindow?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            onDispose {
+                if (dialogWindow != null && previousMode != null) {
+                    dialogWindow.setSoftInputMode(previousMode)
+                }
+            }
+        }
+
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
                     .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
             val currentSession = session
@@ -708,7 +732,7 @@ private fun MemberRow(
 }
 
 @Composable
-private fun RoomChatTab(
+private fun ColumnScope.RoomChatTab(
     messages: List<RoomChatMessage>,
     chatInput: String,
     onChatInputChange: (String) -> Unit,
@@ -724,7 +748,7 @@ private fun RoomChatTab(
         }
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
         // Quick reaction bar
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -745,14 +769,15 @@ private fun RoomChatTab(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
 
         // Chat message history with floating reaction bursts inside it
         Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 180.dp, max = 340.dp),
+                    .weight(1f, fill = false)
+                    .heightIn(min = 60.dp, max = 320.dp),
         ) {
             LazyColumn(
                 state = listState,
@@ -774,7 +799,6 @@ private fun RoomChatTab(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .imePadding()
                     .padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -788,7 +812,7 @@ private fun RoomChatTab(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 52.dp),
+                        .heightIn(min = 52.dp),
             )
 
             IconButton(

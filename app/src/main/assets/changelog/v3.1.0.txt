@@ -1,0 +1,12 @@
+OPENTUBE CHANGE LOG
+VERSION: 3.1.0
+DATE: 2026-11-21
+STATUS: stable
+
+HIGHLIGHTS
+- Share Together (Co-Watching & Listening): Decentralized P2P & Nostr relay co-watching with real-time sync
+- In-Room Chat & Live Reactions: Floating animated emoji reactions with rising particles and room messaging
+- Origin Island Dynamic Capsule: Top-screen dynamic player capsule with spinning vinyl disc, scrolling track titles, and live audio visualizer
+- OpenAnimation Fluid Launch: Liquid geometric cold-start reveal animation
+- Obsidian & Sapphire Themes: Ultra-high contrast AMOLED pitch black and electric sapphire themes
+- Performance Optimization: 30% reduction in battery consumption during prolonged listening sessions

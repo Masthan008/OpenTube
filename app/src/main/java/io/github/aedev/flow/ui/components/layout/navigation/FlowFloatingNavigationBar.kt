@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -62,6 +63,7 @@ import io.github.aedev.flow.data.local.NavBarLook
 import io.github.aedev.flow.ui.components.shared.MediaMiniBarDefaults
 import io.github.aedev.flow.ui.components.shared.dockHighlight
 import io.github.aedev.flow.ui.components.shared.dockShadow
+import io.github.aedev.flow.ui.components.shared.flowGlass
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -174,7 +176,7 @@ internal fun FlowFloatingNavigationBar(
     ) {
         HorizontalFloatingToolbar(
             expanded = true,
-            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
+            colors = FloatingToolbarDefaults.standardFloatingToolbarColors().copy(toolbarContainerColor = Color.Transparent),
             // Items bring their own height; the toolbar's vertical padding would make the bar taller than 64 dp.
             contentPadding = PaddingValues(horizontal = sidePadding),
             modifier =
@@ -213,8 +215,10 @@ internal fun FlowFloatingNavigationBar(
                             }
                         }
                         transformOrigin = TransformOrigin(0.5f, 1f)
-                    }.dockShadow(CircleShape)
-                    .dockHighlight(CircleShape),
+                    }.flowGlass(
+                        shape = CircleShape,
+                        style = look.glassStyle,
+                    ),
         ) {
             FloatingNavRow(
                 slots = slots,

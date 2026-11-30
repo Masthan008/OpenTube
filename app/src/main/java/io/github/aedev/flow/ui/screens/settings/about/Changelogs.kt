@@ -86,7 +86,7 @@ internal fun parseChangelog(
                 items += line.removePrefix(bullet).trim()
             }
 
-            line.equals("FLOW CHANGE LOG", ignoreCase = true) -> {
+            line.equals("FLOW CHANGE LOG", ignoreCase = true) || line.equals("OPENTUBE CHANGE LOG", ignoreCase = true) -> {
                 Unit
             }
 

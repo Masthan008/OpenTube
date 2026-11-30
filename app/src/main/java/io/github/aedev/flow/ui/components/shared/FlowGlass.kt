@@ -87,19 +87,44 @@ fun Modifier.flowGlass(
     }
 
     // Glass substrates: calibrated translucent optical densities with specular bevel
-    val filmColor =
+    val substrateBrush =
         when (style) {
-            GlassStyle.LIQUID -> if (dark) Color(0xB81A1A26) else Color(0xD8F4F4F8)
-            GlassStyle.FROSTED -> if (dark) Color(0xD012121A) else Color(0xEBEDEDF2)
-            GlassStyle.CLEAR -> if (dark) Color(0x751A1A24) else Color(0x99F4F4F8)
-            GlassStyle.HEAVY -> if (dark) Color(0xF0101014) else Color(0xF8E8E8EE)
-            GlassStyle.TINTED -> if (dark) primary.copy(alpha = 0.40f) else primary.copy(alpha = 0.28f)
-            GlassStyle.SMOKE -> if (dark) Color(0xD50A0A0E) else Color(0xCC202026)
+            GlassStyle.LIQUID -> {
+                val topGleam = if (dark) Color(0xC8222234) else Color(0xF0FFFFFF)
+                val base = if (dark) Color(0xA0141420) else Color(0xD0EAEAF2)
+                val bottom = if (dark) Color(0x900C0C14) else Color(0xE0DEDEE8)
+                Brush.verticalGradient(listOf(topGleam, base, bottom))
+            }
+            GlassStyle.FROSTED -> {
+                val top = if (dark) Color(0xD81C1C28) else Color(0xF2F2F2F8)
+                val bottom = if (dark) Color(0xB8101018) else Color(0xE0E6E6EE)
+                Brush.verticalGradient(listOf(top, bottom))
+            }
+            GlassStyle.CLEAR -> {
+                val top = if (dark) Color(0x8020202E) else Color(0xB0FFFFFF)
+                val bottom = if (dark) Color(0x6012121C) else Color(0x88E4E4EE)
+                Brush.verticalGradient(listOf(top, bottom))
+            }
+            GlassStyle.HEAVY -> {
+                val top = if (dark) Color(0xF514141E) else Color(0xFCE8E8F0)
+                val bottom = if (dark) Color(0xEB0A0A10) else Color(0xF2D4D4DC)
+                Brush.verticalGradient(listOf(top, bottom))
+            }
+            GlassStyle.TINTED -> {
+                val top = if (dark) primary.copy(alpha = 0.50f) else primary.copy(alpha = 0.35f)
+                val bottom = if (dark) primary.copy(alpha = 0.25f) else primary.copy(alpha = 0.18f)
+                Brush.verticalGradient(listOf(top, bottom))
+            }
+            GlassStyle.SMOKE -> {
+                val top = if (dark) Color(0xDE101016) else Color(0xD024242C)
+                val bottom = if (dark) Color(0xC806060A) else Color(0xB816161E)
+                Brush.verticalGradient(listOf(top, bottom))
+            }
         }
 
     return this
         .dockShadow(shape)
         .clip(shape)
-        .background(filmColor, shape)
+        .background(substrateBrush, shape)
         .dockHighlight(shape)
 }

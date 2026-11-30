@@ -1,0 +1,11 @@
+OPENTUBE CHANGE LOG
+VERSION: 3.2.2
+DATE: 2026-12-01
+STATUS: stable
+
+HIGHLIGHTS
+- Complete In-App Changelog: Added full release notes history in Settings -> About -> What's New
+- Share Together Keyboard & Input Visibility: Restructured chat layout so text input remains fully visible directly above software keyboard
+- Official Website Link: Updated app website address to https://open-tube-website.vercel.app/
+- Glass Effect Restored: Fixed translucent Liquid Glass and Frosted Glass rendering on floating navigation bar and floating player surfaces
+- Web Player Overhaul: Disabled intrusive initial auto-play, added real Fullscreen API mode, dedicated volume buttons, and responsive player controls

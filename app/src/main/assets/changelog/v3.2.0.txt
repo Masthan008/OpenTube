@@ -1,0 +1,11 @@
+OPENTUBE CHANGE LOG
+VERSION: 3.2.0
+DATE: 2026-11-28
+STATUS: stable
+
+HIGHLIGHTS
+- Low-Latency AAC-LC Voice Chat: Crystal-clear room voice calling with speaking halos and automatic voice activity detection (VAD)
+- Host DJ & Party Mode Sync: Switch between host-only control and collaborative group queueing
+- Streamlined Chat UI: Redesigned room sheet with flexible vertical message history and quick reactions
+- OpenTube Web Client: Full web streaming client with lyrics and synchronized room playback
+- Settings Cleanup: Removed deprecated support and donation entries for a clean, minimalist experience

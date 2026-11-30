@@ -1,28 +1,25 @@
-# OpenTube v3.2.1
+# OpenTube v3.2.2
 
-**Release date:** 2026-11-30
+**Release date:** 2026-12-01
 **Status:** Stable
 **Developer:** Masthan Valli ([@Masthan008](https://github.com/Masthan008))
 
-Welcome to **OpenTube v3.2.1**!
-This release resolves in-app update installation issues on multiple mobile devices, introduces direct FileProvider installer fallback, and brings full compatibility with Android 17 and 16 KB memory page size architectures.
+Welcome to **OpenTube v3.2.2**!
+This release resolves UI keyboard coverage in Share Together room chat, updates the official website link, restores dynamic glassmorphism and specular gradient lighting across navigation and player components, provides complete bundled changelog release notes in the mobile app, and significantly enhances web streaming with responsive controls, Fullscreen API, and volume management.
 
-## What's New in OpenTube v3.2.1
+## What's New in OpenTube v3.2.2
 
-- **In-App Updater Fixes & ABI Compatibility**:
-  - Fixed APK asset selection algorithm in `GitHubRelease`: accurately matches device architecture (arm64-v8a, armeabi-v7a, x86_64, x86, or universal). Eliminates `INSTALL_FAILED_NO_MATCHING_ABIS` / `INSTALL_FAILED_UPDATE_INCOMPATIBLE` which caused the system error `"Android couldn't install the update. Try again"`.
-  - Added Android 14+ / 15+ / 16+ / 17 Background Activity Launch (BAL) permission mode (`MODE_BACKGROUND_ACTIVITY_START_ALLOWED`) so package installer confirmation dialogs display reliably without being dropped by the OS.
-  - Added `UPDATE_PACKAGES_WITHOUT_USER_ACTION` permission for seamless silent background updates on supported Android versions.
-  - Added automatic fallback to direct system Package Installer (`Intent.ACTION_VIEW` via secure `FileProvider`) if a session fails or is blocked by OEM security frameworks (HyperOS/MIUI, ColorOS, Knox, EMUI).
-  - Configured `<cache-path name="updates" path="updates/" />` in `shared_file_paths.xml` for FileProvider grants.
-
-- **Android 17 & 16 KB Page Size Alignment**:
-  - Upgraded build configurations for Android 17 (API 37) compile SDK and Android 16/17 target SDK.
-  - Enabled 16 KB page size alignment for 64-bit native libraries (`useLegacyPackaging = false`), ensuring maximum performance and stability on next-generation Android devices.
-
-- **Share Together Enhancements**:
-  - Fixed music audio stream resolution and auto-pause when switching media modes.
-  - Low-latency AAC-LC voice chat with automatic voice activity detection (VAD).
-  - Synchronized Party and Host DJ playback controls.
-  - Bottom-anchored chat input field with clean keyboard padding.
-  - Removed deprecated support and donation sections from Settings.
+- **Mobile What's New & Changelog**:
+  - Bundled release notes from v3.1.0 through v3.2.2 directly in the application (`Settings -> About -> What's New in OpenTube`).
+- **Share Together Chat & Keyboard Usability**:
+  - Completely fixed layout where the software keyboard was covering the chat message input field.
+  - Dynamically resizes message history above the IME so the text input box is always visible and accessible when typing.
+- **Official Website URL**:
+  - Updated the official project web address in Settings and About to `https://open-tube-website.vercel.app/`.
+- **Glass Effect Restored**:
+  - Fixed translucent Liquid Glass and Frosted Glass rendering on floating navigation bar and floating player surfaces with multi-tier specular gradient reflections.
+- **Web Client Enhancements**:
+  - Disabled intrusive initial auto-play so the web app loads quietly until the user selects media.
+  - Added true Fullscreen mode with keyboard shortcuts and fullscreen controls.
+  - Fixed volume control buttons and responsive volume slider across desktop and mobile browsers.
+  - Seamless persistent video container that transitions between Floating Mini Player, Theater, and Fullscreen.

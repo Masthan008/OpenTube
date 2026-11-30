@@ -1,0 +1,10 @@
+OPENTUBE CHANGE LOG
+VERSION: 3.2.1
+DATE: 2026-11-30
+STATUS: stable
+
+HIGHLIGHTS
+- In-App Updater Fix: Resolved ABI selection bug so 32-bit ARM (armeabi-v7a), x86, and universal devices receive compatible APKs
+- Android 14+ / 15+ / 16+ / 17 BAL Privileges: Ensured system update confirmation dialogs display reliably without being blocked
+- Direct FileProvider Fallback: Automatic fallback to standard system Package Installer if session commits are rejected by OEM security
+- Android 17 Readiness: Full API 37 compatibility with 16 KB ELF memory page size alignment (useLegacyPackaging = false)

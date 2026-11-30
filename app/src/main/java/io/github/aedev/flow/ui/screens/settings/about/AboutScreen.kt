@@ -52,7 +52,7 @@ import io.github.aedev.flow.ui.screens.settings.index.DestinationIndex
 
 private enum class AboutDialog { CHANGELOG, DEVICE, NOTICES }
 
-private const val WEBSITE_URL = "https://opentube.vercel.app"
+private const val WEBSITE_URL = "https://open-tube-website.vercel.app/"
 private const val GITHUB_URL = "https://github.com/Masthan008/OpenTube"
 private const val CREATOR_URL = "https://github.com/Masthan008"
 private const val NEWPIPE_URL = "https://github.com/TeamNewPipe/NewPipeExtractor"

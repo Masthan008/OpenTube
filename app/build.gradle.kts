@@ -59,8 +59,8 @@ android {
         applicationId = "io.github.masthan008.opentube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 24
-        versionName = "3.2.1"
+        versionCode = 25
+        versionName = "3.2.2"
 
         buildConfigField("int", "NIGHTLY_RUN", "0")
         buildConfigField("String", "APP_LANGUAGE_TAGS", "\"${(listOf("en") + translatedLocaleTags()).joinToString(",")}\"")
