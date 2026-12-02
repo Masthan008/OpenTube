@@ -1,25 +1,20 @@
-# OpenTube v3.2.2
+# OpenTube v3.2.3
 
-**Release date:** 2026-12-01
+**Release date:** 2026-12-02
 **Status:** Stable
 **Developer:** Masthan Valli ([@Masthan008](https://github.com/Masthan008))
 
-Welcome to **OpenTube v3.2.2**!
-This release resolves UI keyboard coverage in Share Together room chat, updates the official website link, restores dynamic glassmorphism and specular gradient lighting across navigation and player components, provides complete bundled changelog release notes in the mobile app, and significantly enhances web streaming with responsive controls, Fullscreen API, and volume management.
+Welcome to **OpenTube v3.2.3**!
+This release resolves the Android in-app and manual APK update conflict caused by ephemeral CI signing keys, locks all GitHub Releases to the permanent official OpenTube signing certificate (`SHA-256: c194e3b1...`), and adds a pre-install certificate check in the in-app updater.
 
-## What's New in OpenTube v3.2.2
+> **One-Time Note for Existing Users (v3.1.0 – v3.2.2):**
+> Earlier CI releases (`v3.1.0`, `v3.2.0`, `v3.2.1`, `v3.2.2`) were signed with temporary per-build certificates. Because Android blocks updating an app across different certificates, please export a backup in **Settings → Backup & Restore**, uninstall the old version **once**, and install **OpenTube v3.2.3**. Every update from `v3.2.3` onward (`v3.2.4`, etc.) will install cleanly in-place!
 
-- **Mobile What's New & Changelog**:
-  - Bundled release notes from v3.1.0 through v3.2.2 directly in the application (`Settings -> About -> What's New in OpenTube`).
-- **Share Together Chat & Keyboard Usability**:
-  - Completely fixed layout where the software keyboard was covering the chat message input field.
-  - Dynamically resizes message history above the IME so the text input box is always visible and accessible when typing.
-- **Official Website URL**:
-  - Updated the official project web address in Settings and About to `https://open-tube-website.vercel.app/`.
-- **Glass Effect Restored**:
-  - Fixed translucent Liquid Glass and Frosted Glass rendering on floating navigation bar and floating player surfaces with multi-tier specular gradient reflections.
-- **Web Client Enhancements**:
-  - Disabled intrusive initial auto-play so the web app loads quietly until the user selects media.
-  - Added true Fullscreen mode with keyboard shortcuts and fullscreen controls.
-  - Fixed volume control buttons and responsive volume slider across desktop and mobile browsers.
-  - Seamless persistent video container that transitions between Floating Mini Player, Theater, and Fullscreen.
+## What's New in OpenTube v3.2.3
+
+- **Permanent Official Signing Certificate Enforced in CI**:
+  - Updated GitHub Release workflows to decode the permanent OpenTube keystore from secrets and verify `apksigner` SHA-256 (`c194e3b123a172bc27754a0c666ccad04f45eb56a104caf41fa2aa552c0319ad`) on every APK before publishing.
+- **Pre-Install Updater Signature Guard**:
+  - `UpdateDownloadWorker` now checks the downloaded APK's signing certificate against your currently installed build prior to invoking Android PackageInstaller, preventing silent installer failures and linking directly to GitHub Releases if a clean reinstall is needed.
+- **Ecosystem Connection**:
+  - Connected `https://open-tube-website.vercel.app/` directly to live OpenTube Android & Desktop GitHub Releases.

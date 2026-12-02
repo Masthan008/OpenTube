@@ -11,7 +11,10 @@ private const val APK_SUFFIX = ".apk"
 private val NightlyApk = Regex("""flow-nightly-(\d+)\.apk""", RegexOption.IGNORE_CASE)
 private val KnownAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
 
-private fun matchesAbi(assetName: String, abi: String): Boolean {
+private fun matchesAbi(
+    assetName: String,
+    abi: String,
+): Boolean {
     val lower = assetName.lowercase()
     return when (abi.lowercase()) {
         "arm64-v8a" -> lower.contains("arm64-v8a") || lower.contains("arm64")

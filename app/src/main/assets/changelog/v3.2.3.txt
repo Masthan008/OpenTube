@@ -1,0 +1,9 @@
+OPENTUBE CHANGE LOG
+VERSION: 3.2.3
+DATE: 2026-12-02
+STATUS: stable
+
+HIGHLIGHTS
+- Permanent Consistent Release Signing Key: Release APKs are now locked to the official OpenTube signing certificate so future updates install smoothly in-place without signature conflicts
+- Pre-Install Signature Safety Check: In-app updater verifies APK signing certificates before handing off to Android PackageInstaller and guides users clearly if an older ephemeral build needs a one-time reinstall
+- Website, GitHub Releases & Desktop Ecosystem Alignment: Synchronized OpenTube website links, live GitHub release downloads, and companion desktop releases

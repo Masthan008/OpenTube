@@ -77,8 +77,11 @@ class UpdateViewModel
             val current = state.value
             val release = current.release ?: return
             when (val stage = current.stage) {
-                UpdateStage.Available -> installer.download(release)
-                is UpdateStage.Failed ->
+                UpdateStage.Available -> {
+                    installer.download(release)
+                }
+
+                is UpdateStage.Failed -> {
                     if (stage.reason == UpdateFailure.INSTALL) {
                         if (!installer.installDirectly(release.version)) {
                             install(release)
@@ -86,8 +89,15 @@ class UpdateViewModel
                     } else {
                         installer.download(release)
                     }
-                UpdateStage.Ready -> install(release)
-                else -> Unit
+                }
+
+                UpdateStage.Ready -> {
+                    install(release)
+                }
+
+                else -> {
+                    Unit
+                }
             }
         }
 

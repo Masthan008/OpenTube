@@ -218,18 +218,17 @@ jobs:
         run: |
           if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
             echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > release.keystore
-            echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD:-opentube123}" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD}" >> "$GITHUB_ENV"
             echo "KEY_ALIAS=${SECRET_KEY_ALIAS:-opentube}" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD:-opentube123}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD}" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "Release keystore decoded."
+          elif [ "${GITHUB_REF#refs/tags/v}" != "$GITHUB_REF" ]; then
+            echo "::error::RELEASE_KEYSTORE_BASE64 secret is required on release tags."
+            exit 1
           else
-            echo "Generating release keystore..."
-            keytool -genkeypair -v -keystore release.keystore -alias opentube -keyalg RSA -keysize 2048 -validity 10000 -storepass opentube123 -keypass opentube123 -dname "CN=OpenTube, OU=OpenTube, O=OpenTube, L=Unknown, S=Unknown, C=US"
-            echo "STORE_PASSWORD=opentube123" >> "$GITHUB_ENV"
-            echo "KEY_ALIAS=opentube" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=opentube123" >> "$GITHUB_ENV"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "No RELEASE_KEYSTORE_BASE64 set for non-tag CI run; building unsigned release APKs."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Decode nightly keystore

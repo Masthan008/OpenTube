@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
+import io.github.aedev.flow.data.update.UpdateFailure
 import io.github.aedev.flow.ui.components.layout.LocalFlowBottomInsets
 import io.github.aedev.flow.ui.components.shared.FlowActionButton
 import io.github.aedev.flow.ui.components.shared.FlowMaxContentWidth
@@ -114,6 +115,10 @@ private fun UpdateStage.action(): StageAction =
         }
 
         is UpdateStage.Failed -> {
-            StageAction(R.string.action_retry, Icons.Outlined.Refresh)
+            if (reason == UpdateFailure.SIGNATURE_MISMATCH) {
+                StageAction(R.string.update_open_github, Icons.AutoMirrored.Outlined.OpenInNew)
+            } else {
+                StageAction(R.string.action_retry, Icons.Outlined.Refresh)
+            }
         }
     }

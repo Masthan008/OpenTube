@@ -3,6 +3,8 @@ package io.github.aedev.flow.updater
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -62,6 +64,7 @@ class UpdateDownloadWorker(
                     return@withContext fail(UpdateFailure.CHECKSUM, part)
                 }
                 if (!isFlowPackage(part)) return@withContext fail(UpdateFailure.PACKAGE, part)
+                if (!hasMatchingSignature(part)) return@withContext fail(UpdateFailure.SIGNATURE_MISMATCH, part)
                 if (!part.renameTo(UpdateFiles.apkFile(applicationContext, version))) return@withContext fail(UpdateFailure.STORAGE, part)
                 notifyReady()
                 Result.success()
@@ -115,6 +118,71 @@ class UpdateDownloadWorker(
 
     private fun isFlowPackage(apk: File): Boolean =
         applicationContext.packageManager.getPackageArchiveInfo(apk.path, 0)?.packageName == applicationContext.packageName
+
+    private fun hasMatchingSignature(apk: File): Boolean {
+        val pm = applicationContext.packageManager
+        val installedDigests = installedSignerDigests(pm, applicationContext.packageName)
+        val archiveDigests = archiveSignerDigests(pm, apk)
+        // If either side cannot be inspected by PackageManager, let Android's installer decide cleanly.
+        if (installedDigests.isEmpty() || archiveDigests.isEmpty()) return true
+        return installedDigests.any { it in archiveDigests }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun installedSignerDigests(
+        pm: PackageManager,
+        packageName: String,
+    ): Set<String> =
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val flags = PackageManager.GET_SIGNING_CERTIFICATES
+                val info =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
+                    } else {
+                        pm.getPackageInfo(packageName, flags)
+                    }
+                signersFrom(info)
+            } else {
+                signersFrom(pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES))
+            }
+        }.getOrDefault(emptySet())
+
+    @Suppress("DEPRECATION")
+    private fun archiveSignerDigests(
+        pm: PackageManager,
+        apk: File,
+    ): Set<String> =
+        runCatching {
+            val info =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val flags = PackageManager.GET_SIGNING_CERTIFICATES
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pm.getPackageArchiveInfo(apk.path, PackageManager.PackageInfoFlags.of(flags.toLong()))
+                    } else {
+                        pm.getPackageArchiveInfo(apk.path, flags)
+                    }
+                } else {
+                    pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNATURES)
+                }
+            info?.let(::signersFrom).orEmpty()
+        }.getOrDefault(emptySet())
+
+    @Suppress("DEPRECATION")
+    private fun signersFrom(info: PackageInfo): Set<String> {
+        val signatures =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.signingInfo?.let { si ->
+                    if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+                }
+            } else {
+                info.signatures
+            }.orEmpty()
+        val digest = MessageDigest.getInstance("SHA-256")
+        return signatures.mapTo(mutableSetOf()) { sig ->
+            digest.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+        }
+    }
 
     private fun fail(
         reason: UpdateFailure,

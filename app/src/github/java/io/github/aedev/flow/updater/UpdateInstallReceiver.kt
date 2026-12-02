@@ -30,9 +30,11 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                     val options =
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                             @Suppress("DEPRECATION")
-                            ActivityOptions.makeBasic().apply {
-                                setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-                            }.toBundle()
+                            ActivityOptions
+                                .makeBasic()
+                                .apply {
+                                    setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                                }.toBundle()
                         } else {
                             null
                         }

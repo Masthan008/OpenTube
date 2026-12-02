@@ -115,8 +115,11 @@ fun UpdateScreen(
                 UpdateActionBar(
                     stage = state.stage,
                     onPrimary = {
-                        if (state.stage == UpdateStage.NeedsPermission) {
+                        val currentStage = state.stage
+                        if (currentStage == UpdateStage.NeedsPermission) {
                             runCatching { context.startActivity(viewModel.installPermissionIntent()) }
+                        } else if (currentStage is UpdateStage.Failed && currentStage.reason == UpdateFailure.SIGNATURE_MISMATCH) {
+                            runCatching { uriHandler.openUri(release.pageUrl) }
                         } else {
                             viewModel.primaryAction()
                         }
@@ -218,6 +221,7 @@ private fun UpdateFailure.messageRes(): Int =
         UpdateFailure.STORAGE -> R.string.update_failed_storage
         UpdateFailure.CHECKSUM -> R.string.update_failed_checksum
         UpdateFailure.PACKAGE -> R.string.update_failed_package
+        UpdateFailure.SIGNATURE_MISMATCH -> R.string.update_failed_signature
         UpdateFailure.INSTALL -> R.string.update_failed_install
     }
 

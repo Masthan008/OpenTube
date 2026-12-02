@@ -4139,6 +4139,7 @@
     <string name="update_failed_storage">There is not enough space for the update.</string>
     <string name="update_failed_checksum">The file did not match the release, so it was deleted. Try again.</string>
     <string name="update_failed_package">The file was not a OpenTube update, so it was deleted.</string>
+    <string name="update_failed_signature">This update uses a different signing key than your installed version. Export a backup in Settings, uninstall the current app once, and install from GitHub so future updates work in-place.</string>
     <string name="update_failed_install">Android could not install the update. Try again.</string>
     <string name="notification_watch_later_reminder">Watch Later Reminder</string>
     <string name="notification_video_live">Video is live</string>

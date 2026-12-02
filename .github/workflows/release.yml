@@ -14,6 +14,9 @@ on:
 permissions:
   contents: write
 
+env:
+  EXPECTED_SIGNER_SHA256: c194e3b123a172bc27754a0c666ccad04f45eb56a104caf41fa2aa552c0319ad
+
 jobs:
   build-and-release:
     name: Build & Publish Release APKs
@@ -59,20 +62,15 @@ jobs:
           SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
-            echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > release.keystore
-            echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD:-opentube123}" >> "$GITHUB_ENV"
-            echo "KEY_ALIAS=${SECRET_KEY_ALIAS:-opentube}" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD:-opentube123}" >> "$GITHUB_ENV"
-            echo "Decoded existing release keystore from secrets."
-          else
-            echo "Generating release keystore..."
-            keytool -genkeypair -v -keystore release.keystore -alias opentube -keyalg RSA -keysize 2048 -validity 10000 -storepass opentube123 -keypass opentube123 -dname "CN=OpenTube, OU=OpenTube, O=OpenTube, L=Unknown, S=Unknown, C=US"
-            echo "STORE_PASSWORD=opentube123" >> "$GITHUB_ENV"
-            echo "KEY_ALIAS=opentube" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=opentube123" >> "$GITHUB_ENV"
-            echo "Generated new release keystore."
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "::error::RELEASE_KEYSTORE_BASE64 secret is missing. Refusing to sign release with an ephemeral key because Android blocks updates across different signing certificates."
+            exit 1
           fi
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > release.keystore
+          echo "STORE_PASSWORD=${SECRET_STORE_PASSWORD}" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=${SECRET_KEY_ALIAS:-opentube}" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=${SECRET_KEY_PASSWORD}" >> "$GITHUB_ENV"
+          echo "Decoded official release keystore from secrets."
 
       - name: Assemble GitHub Release APKs
         run: ./gradlew :app:assembleGithubRelease --build-cache --stacktrace --no-configuration-cache
@@ -110,6 +108,19 @@ jobs:
           find app/build/outputs/apk/foss/release/ -name "*x86*.apk" ! -name "*x86_64*" -exec cp {} dist/opentube-foss-x86.apk \;
 
           cd dist
+          apksigner=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -1)
+          if [ -z "$apksigner" ]; then
+            echo "::error::apksigner was not found in runner Android SDK."
+            exit 1
+          fi
+          for apk in opentube*.apk; do
+            actual=$("$apksigner" verify --print-certs "$apk" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+            if [ "$actual" != "$EXPECTED_SIGNER_SHA256" ]; then
+              echo "::error::$apk is signed with '$actual', expected '$EXPECTED_SIGNER_SHA256'"
+              exit 1
+            fi
+            echo "Verified signer for $apk ($actual)"
+          done
           sha256sum opentube*.apk > checksums.txt
           echo "Generated Artifacts:"
           ls -la
