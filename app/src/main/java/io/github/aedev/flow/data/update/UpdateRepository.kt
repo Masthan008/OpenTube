@@ -1,8 +1,10 @@
 package io.github.aedev.flow.data.update
 
 import android.os.Build
+import android.util.Log
 import io.github.aedev.flow.BuildConfig
 import io.github.aedev.flow.data.local.LocalDataManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +25,13 @@ private const val STABLE_RELEASE_API = "https://api.github.com/repos/Masthan008/
 private const val NIGHTLY_RELEASE_API = "https://api.github.com/repos/Masthan008/OpenTube/releases/tags/nightly"
 private const val NIGHTLY_CHANNEL = "nightly"
 private const val GITHUB_JSON = "application/vnd.github+json"
+private const val TAG = "UpdateRepository"
+
+internal fun releaseApiUrl(isNightly: Boolean): String = if (isNightly) NIGHTLY_RELEASE_API else STABLE_RELEASE_API
+
+private class GitHubReleaseHttpException(
+    val statusCode: Int,
+) : IOException("Update check failed: HTTP $statusCode")
 
 /** How the automatic checks space themselves out and which releases they may show. */
 internal object UpdateSchedule {
@@ -107,18 +116,34 @@ class UpdateRepository
 
         suspend fun skippedVersion(): String? = dataManager.skippedUpdateVersion.first()
 
-        private suspend fun fetchLocked(): AppRelease? {
+        private suspend fun fetchLocked(): AppRelease? =
+            try {
+                fetchReleaseLocked()
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                val detail =
+                    if (failure is GitHubReleaseHttpException) {
+                        "HTTP ${failure.statusCode}"
+                    } else {
+                        failure::class.simpleName ?: "Exception"
+                    }
+                Log.w(TAG, "GitHub ${if (isNightly) NIGHTLY_CHANNEL else "stable"} release check failed ($detail)")
+                throw failure
+            }
+
+        private suspend fun fetchReleaseLocked(): AppRelease? {
             val body =
                 withContext(Dispatchers.IO) {
                     val request =
                         Request
                             .Builder()
-                            .url(if (isNightly) NIGHTLY_RELEASE_API else STABLE_RELEASE_API)
+                            .url(releaseApiUrl(isNightly))
                             .header("Accept", GITHUB_JSON)
                             .cacheControl(CacheControl.FORCE_NETWORK)
                             .build()
                     client.newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) throw IOException("Update check failed: HTTP ${response.code}")
+                        if (!response.isSuccessful) throw GitHubReleaseHttpException(response.code)
                         response.body.string()
                     }
                 }
