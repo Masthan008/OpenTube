@@ -1,10 +1,8 @@
 package io.github.aedev.flow.sharetogether.player
 
-import android.content.Context
 import io.github.aedev.flow.player.EnhancedMusicPlayerManager
 import io.github.aedev.flow.player.EnhancedPlayerManager
 import io.github.aedev.flow.player.GlobalPlayerState
-import io.github.aedev.flow.sharetogether.model.RoomControlMode
 import io.github.aedev.flow.sharetogether.model.RoomRole
 import io.github.aedev.flow.sharetogether.model.SyncMediaState
 import io.github.aedev.flow.sharetogether.session.ShareTogetherManager
@@ -31,6 +29,7 @@ object ShareTogetherSyncEngine {
     private var duckingJob: Job? = null
 
     private var originalMusicVolume = 1f
+    private var musicIsDucked = false
 
     /**
      * Start the sync engine loop.
@@ -109,9 +108,14 @@ object ShareTogetherSyncEngine {
                 }.collectLatest { someoneSpeaking ->
                     val musicPlayer = EnhancedMusicPlayerManager.playerInstance.value
                     if (someoneSpeaking) {
-                        musicPlayer?.volume = 0.70f
-                    } else {
-                        musicPlayer?.volume = 1.0f
+                        if (!musicIsDucked) {
+                            originalMusicVolume = musicPlayer?.volume ?: 1.0f
+                            musicIsDucked = true
+                        }
+                        musicPlayer?.volume = originalMusicVolume * 0.70f
+                    } else if (musicIsDucked) {
+                        musicPlayer?.volume = originalMusicVolume
+                        musicIsDucked = false
                     }
                 }
             }
@@ -127,6 +131,10 @@ object ShareTogetherSyncEngine {
         syncJob = null
         duckingJob?.cancel()
         duckingJob = null
+        if (musicIsDucked) {
+            EnhancedMusicPlayerManager.playerInstance.value?.volume = originalMusicVolume
+            musicIsDucked = false
+        }
     }
 
     /**

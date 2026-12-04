@@ -4,7 +4,6 @@ import io.github.aedev.flow.sharetogether.crypto.Schnorr
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -21,6 +20,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
@@ -172,6 +172,9 @@ class NostrRelayPool(
     private val _connectedCount = MutableStateFlow(0)
     val connectedCount: StateFlow<Int> = _connectedCount.asStateFlow()
 
+    private val _acceptedEventIds = MutableStateFlow<Set<String>>(emptySet())
+    val acceptedEventIds: StateFlow<Set<String>> = _acceptedEventIds.asStateFlow()
+
     private var activeTag: String? = null
 
     @Volatile private var isClosed = false
@@ -267,6 +270,15 @@ class NostrRelayPool(
         val array = runCatching { json.parseToJsonElement(text) as? JsonArray }.getOrNull() ?: return
         val verb = (array.getOrNull(0) as? JsonPrimitive)?.contentOrNull ?: return
 
+        if (verb == "OK") {
+            val eventId = (array.getOrNull(1) as? JsonPrimitive)?.contentOrNull ?: return
+            val accepted = (array.getOrNull(2) as? JsonPrimitive)?.booleanOrNull ?: return
+            if (accepted) {
+                _acceptedEventIds.value = (_acceptedEventIds.value + eventId).toList().takeLast(512).toSet()
+            }
+            return
+        }
+
         if (verb == "EVENT") {
             val eventObj = array.getOrNull(2) as? JsonObject ?: return
             val event = NostrEvent.parse(eventObj) ?: return
@@ -287,7 +299,12 @@ class NostrRelayPool(
     fun publish(
         encryptedContent: String,
         topicTag: String,
-    ): Boolean {
+    ): Boolean = publishEvent(encryptedContent, topicTag) != null
+
+    fun publishEvent(
+        encryptedContent: String,
+        topicTag: String,
+    ): String? {
         val tags = listOf(listOf("d", topicTag))
         val event = NostrEvent.signed(sessionPrivateKey, KIND_EPHEMERAL, tags, encryptedContent)
 
@@ -305,8 +322,11 @@ class NostrRelayPool(
             synchronized(openUrls) { openUrls.toList() }
                 .mapNotNull { synchronized(sockets) { sockets[it] } }
 
-        activeWebSockets.forEach { it.send(frame) }
-        return activeWebSockets.isNotEmpty()
+        var sent = false
+        activeWebSockets.forEach { socket ->
+            if (socket.send(frame)) sent = true
+        }
+        return event.id.takeIf { sent }
     }
 
     /**

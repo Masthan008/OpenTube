@@ -106,6 +106,7 @@ sealed class ShareTogetherFrame {
     @SerialName("sync_media")
     data class SyncMedia(
         val mediaState: SyncMediaState,
+        val memberId: String = "",
     ) : ShareTogetherFrame()
 
     @Serializable
@@ -144,6 +145,7 @@ sealed class ShareTogetherFrame {
     @SerialName("update_control_mode")
     data class UpdateControlMode(
         val mode: RoomControlMode,
+        val memberId: String = "",
     ) : ShareTogetherFrame()
 
     @Serializable

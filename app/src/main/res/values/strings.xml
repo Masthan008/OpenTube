@@ -4549,6 +4549,9 @@
     <string name="share_together_mic_unmute">Unmute Mic</string>
     <string name="share_together_deafen">Deafen</string>
     <string name="share_together_undeafen">Undeafen</string>
+    <string name="share_together_mic_permission_denied">Microphone permission is needed for voice chat.</string>
+    <string name="share_together_mic_start_failed">Could not start microphone capture. Check microphone access and try again.</string>
+    <string name="share_together_join_failed">Could not find an active host. Check the room code and try again.</string>
     <string name="share_together_leave_room">Leave Room</string>
     <string name="share_together_end_room">End Room</string>
     <string name="share_together_dj_mode">Host DJ Mode</string>

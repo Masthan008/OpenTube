@@ -1,7 +1,6 @@
 package io.github.aedev.flow.sharetogether.session
 
 import android.content.Context
-import androidx.annotation.MainThread
 import io.github.aedev.flow.sharetogether.crypto.ShareTogetherCrypto
 import io.github.aedev.flow.sharetogether.model.RoomChatMessage
 import io.github.aedev.flow.sharetogether.model.RoomControlMode
@@ -11,7 +10,6 @@ import io.github.aedev.flow.sharetogether.model.RoomRole
 import io.github.aedev.flow.sharetogether.model.ShareTogetherFrame
 import io.github.aedev.flow.sharetogether.model.SyncMediaState
 import io.github.aedev.flow.sharetogether.net.NostrRelayPool
-import io.github.aedev.flow.sharetogether.player.ShareTogetherSyncEngine
 import io.github.aedev.flow.sharetogether.voice.VoiceFrames
 import io.github.aedev.flow.sharetogether.voice.VoicePlayer
 import io.github.aedev.flow.sharetogether.voice.VoiceRecorder
@@ -23,51 +21,41 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import java.util.UUID
 import javax.crypto.spec.SecretKeySpec
-
-/**
- * Live active session metadata for Share Together.
- */
-data class ShareTogetherSession(
-    val roomCode: String,
-    val role: RoomRole,
-    val myMemberId: String,
-    val myName: String,
-    val myAvatarId: Int,
-    val hostId: String,
-    val hostAddress: String = "",
-    val controlMode: RoomControlMode = RoomControlMode.PARTY,
-)
 
 /**
  * Singleton managing Share Together room lifecycle over decentralized Nostr relays.
  * Enables zero-cost, end-to-end encrypted room connections across any network (Chennai ↔ Hyderabad).
  */
 object ShareTogetherManager {
-    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private val json = Json { ignoreUnknownKeys = true }
+    internal val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val frameHandler by lazy { ShareTogetherRoomFrameHandler(this) }
+    private val roomMessaging by lazy { ShareTogetherRoomMessaging(this) }
+    internal val json = Json { ignoreUnknownKeys = true }
 
-    private val _session = MutableStateFlow<ShareTogetherSession?>(null)
+    internal val _session = MutableStateFlow<ShareTogetherSession?>(null)
     val session: StateFlow<ShareTogetherSession?> = _session.asStateFlow()
 
-    private val _members = MutableStateFlow<List<RoomMember>>(emptyList())
+    internal val _members = MutableStateFlow<List<RoomMember>>(emptyList())
     val members: StateFlow<List<RoomMember>> = _members.asStateFlow()
 
-    private val _chatMessages = MutableStateFlow<List<RoomChatMessage>>(emptyList())
+    internal val _chatMessages = MutableStateFlow<List<RoomChatMessage>>(emptyList())
     val chatMessages: StateFlow<List<RoomChatMessage>> = _chatMessages.asStateFlow()
 
-    private val _recentReactions = MutableStateFlow<List<RoomEmojiReaction>>(emptyList())
+    internal val _recentReactions = MutableStateFlow<List<RoomEmojiReaction>>(emptyList())
     val recentReactions: StateFlow<List<RoomEmojiReaction>> = _recentReactions.asStateFlow()
 
-    private val _isMicMuted = MutableStateFlow(true)
+    internal val _isMicMuted = MutableStateFlow(true)
     val isMicMuted: StateFlow<Boolean> = _isMicMuted.asStateFlow()
 
-    private val _isDeafened = MutableStateFlow(false)
+    internal val _isDeafened = MutableStateFlow(false)
     val isDeafened: StateFlow<Boolean> = _isDeafened.asStateFlow()
 
     private val _isConnecting = MutableStateFlow(false)
@@ -76,7 +64,7 @@ object ShareTogetherManager {
     private val _connectedRelaysCount = MutableStateFlow(0)
     val connectedRelaysCount: StateFlow<Int> = _connectedRelaysCount.asStateFlow()
 
-    private val _remoteMediaState = MutableStateFlow<SyncMediaState?>(null)
+    internal val _remoteMediaState = MutableStateFlow<SyncMediaState?>(null)
     val remoteMediaState: StateFlow<SyncMediaState?> = _remoteMediaState.asStateFlow()
 
     private var relayPool: NostrRelayPool? = null
@@ -86,7 +74,9 @@ object ShareTogetherManager {
     private var hostBroadcastJob: Job? = null
     private var joinKnockJob: Job? = null
     private var heartbeatJob: Job? = null
-    private var voicePlayer: VoicePlayer? = null
+    private var relayReadinessJob: Job? = null
+    private var relayCountJob: Job? = null
+    internal var voicePlayer: VoicePlayer? = null
     private var voiceRecorder: VoiceRecorder? = null
     private var currentClipId = UUID.randomUUID().toString().take(12)
     private var voiceSeq = 0
@@ -138,6 +128,7 @@ object ShareTogetherManager {
             )
 
         _session.value = newSession
+        _isConnecting.value = true
         _members.value = listOf(hostMember)
         context?.applicationContext?.let { voicePlayer = VoicePlayer(it) }
         _chatMessages.value =
@@ -157,9 +148,40 @@ object ShareTogetherManager {
         pool.start(topicTag)
 
         // Observe connected relays count
-        scope.launch {
+        relayCountJob = scope.launch {
             pool.connectedCount.collect { count ->
                 _connectedRelaysCount.value = count
+            }
+        }
+
+        relayReadinessJob = scope.launch {
+            while (isActive && _session.value?.myMemberId == hostMemberId) {
+                if (pool.connectedCount.value == 0) {
+                    delay(500)
+                    continue
+                }
+                val current = _session.value ?: break
+                val stateFrame =
+                    ShareTogetherFrame.RoomState(
+                        roomCode = current.roomCode,
+                        hostId = current.myMemberId,
+                        members = _members.value,
+                        controlMode = current.controlMode,
+                        mediaState = _remoteMediaState.value,
+                    )
+                val eventId = publishFrame(stateFrame)
+                if (eventId == null) {
+                    delay(500)
+                    continue
+                }
+                val accepted =
+                    withTimeoutOrNull(6_000) {
+                        pool.acceptedEventIds.first { eventId in it }
+                    }
+                if (accepted != null) {
+                    _isConnecting.value = false
+                    break
+                }
             }
         }
 
@@ -182,6 +204,7 @@ object ShareTogetherManager {
                 while (isActive) {
                     delay(1500)
                     val curSession = _session.value ?: break
+                    if (_isConnecting.value) continue
                     if (curSession.role == RoomRole.HOST) {
                         val stateFrame =
                             ShareTogetherFrame.RoomState(
@@ -257,7 +280,7 @@ object ShareTogetherManager {
         relayPool = pool
         pool.start(topicTag)
 
-        scope.launch {
+        relayCountJob = scope.launch {
             pool.connectedCount.collect { count ->
                 _connectedRelaysCount.value = count
             }
@@ -313,14 +336,8 @@ object ShareTogetherManager {
                         }
                     } else {
                         withContext(Dispatchers.Main) {
+                            leaveRoom()
                             _isConnecting.value = false
-                            _chatMessages.value +=
-                                RoomChatMessage(
-                                    senderId = "system",
-                                    senderName = "OpenTube",
-                                    text = "Could not find host for room $cleanCode. Make sure the code is correct and the host is active.",
-                                    isSystem = true,
-                                )
                             onResult(false)
                         }
                     }
@@ -343,268 +360,21 @@ object ShareTogetherManager {
     /**
      * Handle incoming frames on Host.
      */
-    private fun handleIncomingHostFrame(frame: ShareTogetherFrame) {
-        scope.launch(Dispatchers.Main) {
-            val currentSession = _session.value ?: return@launch
-            when (frame) {
-                is ShareTogetherFrame.Join -> {
-                    val newMember = frame.member
-                    if (_members.value.none { it.id == newMember.id }) {
-                        _members.value = _members.value + newMember
+    private fun handleIncomingHostFrame(frame: ShareTogetherFrame) = frameHandler.handleHost(frame)
 
-                        val sysMsg =
-                            RoomChatMessage(
-                                senderId = "system",
-                                senderName = "OpenTube",
-                                text = "${newMember.name} joined the room",
-                                isSystem = true,
-                            )
-                        _chatMessages.value += sysMsg
-                        publishFrame(ShareTogetherFrame.Chat(sysMsg))
-                    }
+    private fun handleIncomingParticipantFrame(frame: ShareTogetherFrame) = frameHandler.handleParticipant(frame)
 
-                    // Always send complete room state back so guest is fully acknowledged
-                    val roomState =
-                        ShareTogetherFrame.RoomState(
-                            roomCode = currentSession.roomCode,
-                            hostId = currentSession.myMemberId,
-                            members = _members.value,
-                            controlMode = currentSession.controlMode,
-                            mediaState = _remoteMediaState.value,
-                        )
-                    publishFrame(roomState)
-                }
+    internal fun publishFrame(frame: ShareTogetherFrame): String? {
+        val pool = relayPool ?: return null
+        val key = activeSecretKey ?: return null
+        val tag = activeTopicTag ?: return null
 
-                is ShareTogetherFrame.Heartbeat -> {
-                    val member = frame.member
-                    if (_members.value.none { it.id == member.id }) {
-                        _members.value = _members.value + member
-                        val roomState =
-                            ShareTogetherFrame.RoomState(
-                                roomCode = currentSession.roomCode,
-                                hostId = currentSession.myMemberId,
-                                members = _members.value,
-                                controlMode = currentSession.controlMode,
-                                mediaState = _remoteMediaState.value,
-                            )
-                        publishFrame(roomState)
-                    }
-                }
-
-                is ShareTogetherFrame.Chat -> {
-                    if (_chatMessages.value.none { it.id == frame.message.id }) {
-                        _chatMessages.value += frame.message
-                    }
-                    val senderId = frame.message.senderId
-                    if (senderId != "system" && senderId != "reaction" && _members.value.none { it.id == senderId }) {
-                        _members.value =
-                            _members.value +
-                            RoomMember(
-                                id = senderId,
-                                name = frame.message.senderName,
-                                avatarId = frame.message.senderAvatarId,
-                            )
-                    }
-                }
-
-                is ShareTogetherFrame.Reaction -> {
-                    if (_recentReactions.value.none { it.id == frame.reaction.id }) {
-                        _recentReactions.value += frame.reaction
-                        val reactionMsg =
-                            RoomChatMessage(
-                                senderId = "reaction",
-                                senderName = frame.reaction.senderName,
-                                text = "${frame.reaction.senderName} reacted ${frame.reaction.emoji}",
-                                isSystem = true,
-                            )
-                        _chatMessages.value += reactionMsg
-                        scope.launch {
-                            delay(3500)
-                            _recentReactions.value = _recentReactions.value.filter { it.id != frame.reaction.id }
-                        }
-                    }
-                }
-
-                is ShareTogetherFrame.VoiceStatus -> {
-                    _members.value =
-                        _members.value.map { m ->
-                            if (m.id == frame.memberId) m.copy(isMuted = frame.isMuted, isSpeaking = frame.isSpeaking) else m
-                        }
-                    publishFrame(frame)
-                }
-
-                is ShareTogetherFrame.VoiceAudioChunk -> {
-                    if (frame.memberId != currentSession.myMemberId) {
-                        publishFrame(frame)
-                    }
-                    val myId = currentSession.myMemberId
-                    if (!_isDeafened.value && frame.memberId != myId) {
-                        if (voicePlayer == null) {
-                            voicePlayer = VoicePlayer(io.github.aedev.flow.FlowApplication.appContext)
-                        }
-                        voicePlayer?.playChunk(frame.clipId, frame.cfg, frame.data, frame.isLast)
-                        _members.value =
-                            _members.value.map { m ->
-                                if (m.id == frame.memberId) m.copy(isSpeaking = !frame.isLast) else m
-                            }
-                    }
-                }
-
-                is ShareTogetherFrame.SyncMedia -> {
-                    if (currentSession.controlMode == RoomControlMode.PARTY) {
-                        _remoteMediaState.value = frame.mediaState
-                        publishFrame(frame)
-                        ShareTogetherSyncEngine.applyRemoteMedia(frame.mediaState)
-                    }
-                }
-
-                is ShareTogetherFrame.Leave -> {
-                    val leavingMember = _members.value.find { it.id == frame.memberId }
-                    if (leavingMember != null) {
-                        _members.value = _members.value.filter { it.id != frame.memberId }
-                        val sysMsg =
-                            RoomChatMessage(
-                                senderId = "system",
-                                senderName = "OpenTube",
-                                text = "${leavingMember.name} left the room",
-                                isSystem = true,
-                            )
-                        _chatMessages.value += sysMsg
-                    }
-                }
-
-                else -> {}
-            }
-        }
-    }
-
-    /**
-     * Handle incoming frames on Participant.
-     */
-    private fun handleIncomingParticipantFrame(frame: ShareTogetherFrame) {
-        scope.launch(Dispatchers.Main) {
-            when (frame) {
-                is ShareTogetherFrame.RoomState -> {
-                    _session.value =
-                        _session.value?.copy(
-                            hostId = frame.hostId,
-                            controlMode = frame.controlMode,
-                        )
-                    val cur = _session.value
-                    val myId = cur?.myMemberId ?: ""
-                    val myName = cur?.myName ?: ""
-                    val myAvatar = cur?.myAvatarId ?: 0
-                    val safeMembers =
-                        if (frame.members.any { it.id == myId }) {
-                            frame.members
-                        } else {
-                            frame.members +
-                                RoomMember(
-                                    id = myId,
-                                    name = myName,
-                                    avatarId = myAvatar,
-                                    isHost = false,
-                                    isMuted = _isMicMuted.value,
-                                )
-                        }
-                    _members.value = safeMembers
-                    _session.value = cur?.copy(controlMode = frame.controlMode)
-                    if (frame.mediaState != null) {
-                        _remoteMediaState.value = frame.mediaState
-                    }
-                }
-
-                is ShareTogetherFrame.MemberJoined -> {
-                    val newMember = frame.member
-                    if (_members.value.none { it.id == newMember.id }) {
-                        _members.value += newMember
-                    }
-                }
-
-                is ShareTogetherFrame.MemberLeft -> {
-                    _members.value = _members.value.filter { it.id != frame.memberId }
-                }
-
-                is ShareTogetherFrame.Kick -> {
-                    val myId = _session.value?.myMemberId
-                    if (frame.targetMemberId == myId) {
-                        leaveRoom()
-                    } else {
-                        _members.value = _members.value.filter { it.id != frame.targetMemberId }
-                    }
-                }
-
-                is ShareTogetherFrame.Chat -> {
-                    if (_chatMessages.value.none { it.id == frame.message.id }) {
-                        _chatMessages.value += frame.message
-                    }
-                }
-
-                is ShareTogetherFrame.Reaction -> {
-                    if (_recentReactions.value.none { it.id == frame.reaction.id }) {
-                        _recentReactions.value += frame.reaction
-                        val reactionMsg =
-                            RoomChatMessage(
-                                senderId = "reaction",
-                                senderName = frame.reaction.senderName,
-                                text = "${frame.reaction.senderName} reacted ${frame.reaction.emoji}",
-                                isSystem = true,
-                            )
-                        _chatMessages.value += reactionMsg
-                        scope.launch {
-                            delay(3500)
-                            _recentReactions.value = _recentReactions.value.filter { it.id != frame.reaction.id }
-                        }
-                    }
-                }
-
-                is ShareTogetherFrame.VoiceStatus -> {
-                    _members.value =
-                        _members.value.map { m ->
-                            if (m.id == frame.memberId) m.copy(isMuted = frame.isMuted, isSpeaking = frame.isSpeaking) else m
-                        }
-                }
-
-                is ShareTogetherFrame.VoiceAudioChunk -> {
-                    val myId = _session.value?.myMemberId
-                    if (!_isDeafened.value && frame.memberId != myId) {
-                        if (voicePlayer == null) {
-                            voicePlayer = VoicePlayer(io.github.aedev.flow.FlowApplication.appContext)
-                        }
-                        voicePlayer?.playChunk(frame.clipId, frame.cfg, frame.data, frame.isLast)
-                        _members.value =
-                            _members.value.map { m ->
-                                if (m.id == frame.memberId) m.copy(isSpeaking = !frame.isLast) else m
-                            }
-                    }
-                }
-
-                is ShareTogetherFrame.SyncMedia -> {
-                    _remoteMediaState.value = frame.mediaState
-                }
-
-                is ShareTogetherFrame.UpdateControlMode -> {
-                    _session.value = _session.value?.copy(controlMode = frame.mode)
-                }
-
-                else -> {}
-            }
-        }
-    }
-
-    /**
-     * Encrypt and publish a frame to the relay pool.
-     */
-    private fun publishFrame(frame: ShareTogetherFrame) {
-        val pool = relayPool ?: return
-        val key = activeSecretKey ?: return
-        val tag = activeTopicTag ?: return
-
-        try {
+        return try {
             val plainJson = json.encodeToString(ShareTogetherFrame.serializer(), frame)
             val sealedCiphertext = ShareTogetherCrypto.seal(key, tag, plainJson)
-            pool.publish(sealedCiphertext, tag)
+            pool.publishEvent(sealedCiphertext, tag)
         } catch (_: Exception) {
+            null
         }
     }
 
@@ -625,6 +395,10 @@ object ShareTogetherManager {
         joinKnockJob = null
         heartbeatJob?.cancel()
         heartbeatJob = null
+        relayCountJob?.cancel()
+        relayCountJob = null
+        relayReadinessJob?.cancel()
+        relayReadinessJob = null
 
         relayPool?.close()
         relayPool = null
@@ -642,54 +416,17 @@ object ShareTogetherManager {
         _recentReactions.value = emptyList()
         _remoteMediaState.value = null
         _isConnecting.value = false
+        _isMicMuted.value = true
+        _isDeafened.value = false
         _connectedRelaysCount.value = 0
     }
 
     /**
      * Send a text chat message in the room.
      */
-    fun sendChatMessage(text: String) {
-        val currentSession = _session.value ?: return
-        if (text.isBlank()) return
+    fun sendChatMessage(text: String) = roomMessaging.sendChatMessage(text)
 
-        val msg =
-            RoomChatMessage(
-                senderId = currentSession.myMemberId,
-                senderName = currentSession.myName,
-                senderAvatarId = currentSession.myAvatarId,
-                text = text.trim(),
-            )
-        _chatMessages.value += msg
-        publishFrame(ShareTogetherFrame.Chat(msg))
-    }
-
-    /**
-     * Send a live floating emoji reaction particle burst.
-     */
-    fun sendEmojiReaction(emoji: String) {
-        val currentSession = _session.value ?: return
-        val reaction =
-            RoomEmojiReaction(
-                emoji = emoji,
-                senderName = currentSession.myName,
-            )
-        _recentReactions.value += reaction
-        publishFrame(ShareTogetherFrame.Reaction(reaction))
-
-        val reactionMsg =
-            RoomChatMessage(
-                senderId = "reaction",
-                senderName = currentSession.myName,
-                text = "${currentSession.myName} reacted $emoji",
-                isSystem = true,
-            )
-        _chatMessages.value += reactionMsg
-
-        scope.launch {
-            delay(3500)
-            _recentReactions.value = _recentReactions.value.filter { it.id != reaction.id }
-        }
-    }
+    fun sendEmojiReaction(emoji: String) = roomMessaging.sendEmojiReaction(emoji)
 
     /**
      * Kick a member from the room (Host only).
@@ -725,11 +462,12 @@ object ShareTogetherManager {
     /**
      * Toggle microphone mute/unmute.
      */
-    fun toggleMicMute() {
+    fun toggleMicMute(): Boolean {
+        val currentSession = _session.value ?: return false
         val newMute = !_isMicMuted.value
+        if (!newMute && !startVoiceRecording()) return false
         _isMicMuted.value = newMute
 
-        val currentSession = _session.value ?: return
         _members.value =
             _members.value.map { member ->
                 if (member.id == currentSession.myMemberId) {
@@ -743,8 +481,6 @@ object ShareTogetherManager {
             voiceRecorder?.muted = true
             voiceRecorder?.stop()
             voiceRecorder = null
-        } else {
-            startVoiceRecording()
         }
 
         val voiceFrame =
@@ -754,9 +490,10 @@ object ShareTogetherManager {
                 isSpeaking = false,
             )
         publishFrame(voiceFrame)
+        return true
     }
 
-    private fun startVoiceRecording() {
+    private fun startVoiceRecording(): Boolean {
         voiceRecorder?.stop()
         currentClipId = UUID.randomUUID().toString().take(12)
         voiceSeq = 0
@@ -794,7 +531,9 @@ object ShareTogetherManager {
             )
         if (recorder.start()) {
             voiceRecorder = recorder
+            return true
         }
+        return false
     }
 
     /**
@@ -827,7 +566,7 @@ object ShareTogetherManager {
             )
         _chatMessages.value += sysMsg
 
-        publishFrame(ShareTogetherFrame.UpdateControlMode(mode))
+        publishFrame(ShareTogetherFrame.UpdateControlMode(mode, currentSession.myMemberId))
         publishFrame(ShareTogetherFrame.Chat(sysMsg))
     }
 
@@ -840,7 +579,7 @@ object ShareTogetherManager {
             return
         }
         _remoteMediaState.value = state
-        publishFrame(ShareTogetherFrame.SyncMedia(state))
+        publishFrame(ShareTogetherFrame.SyncMedia(state, currentSession.myMemberId))
     }
 
     /**

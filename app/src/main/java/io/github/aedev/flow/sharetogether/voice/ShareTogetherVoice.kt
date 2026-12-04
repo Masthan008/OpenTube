@@ -12,7 +12,6 @@ import android.media.MediaFormat
 import android.media.MediaRecorder
 import android.util.Base64
 import android.util.Log
-import io.github.aedev.flow.player.EnhancedMusicPlayerManager
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
@@ -162,7 +161,13 @@ class VoiceRecorder(
             }
 
         running = true
-        record.startRecording()
+        if (runCatching { record.startRecording(); record.recordingState == AudioRecord.RECORDSTATE_RECORDING }.getOrDefault(false).not()) {
+            running = false
+            record.release()
+            runCatching { codec.stop() }
+            codec.release()
+            return false
+        }
         worker =
             thread(name = "st-voice-record", isDaemon = true) {
                 try {
@@ -204,7 +209,6 @@ class VoiceRecorder(
         val voiced = ArrayDeque<Boolean>()
         val preroll = ArrayDeque<ByteArray>()
         var spurt = false
-        var spurtCfgSent = false
         var spurtFrames = 0
         var micGone = false
 
@@ -252,7 +256,6 @@ class VoiceRecorder(
                     if (talk) {
                         if (!spurt) {
                             spurt = true
-                            spurtCfgSent = false
                             pending = preroll.toMutableList()
                             preroll.clear()
                             spurtFrames = pending.size
@@ -267,8 +270,7 @@ class VoiceRecorder(
 
                     val end = spurt && (!talk || eos)
                     if (spurt && (pending.size >= framesPerPiece || end)) {
-                        onPiece(if (spurtCfgSent) null else cfg, pending, framesMs(spurtFrames), end)
-                        spurtCfgSent = true
+                        onPiece(cfg, pending, framesMs(spurtFrames), end)
                         pending = mutableListOf()
                     }
                     if (end) {
@@ -292,10 +294,17 @@ class VoicePlayer(
 ) {
     private class PlayJob(
         val id: String,
-        val cfg: ByteArray,
-        val pieces: LinkedBlockingQueue<List<ByteArray>> = LinkedBlockingQueue(),
+        @Volatile var cfg: ByteArray?,
+        val pieces: LinkedBlockingQueue<VoicePiece> = LinkedBlockingQueue(),
         @Volatile var ended: Boolean = false,
+        @Volatile var lastSequence: Int? = null,
         @Volatile var stopped: Boolean = false,
+    )
+
+    private data class VoicePiece(
+        val sequence: Int,
+        val frames: List<ByteArray>,
+        val isLast: Boolean,
     )
 
     private val activeJobs = ConcurrentHashMap<String, PlayJob>()
@@ -305,6 +314,7 @@ class VoicePlayer(
 
     fun playChunk(
         clipId: String,
+        sequence: Int,
         cfgBase64: String?,
         dataBase64: String,
         isLast: Boolean,
@@ -314,8 +324,7 @@ class VoicePlayer(
 
         val job =
             activeJobs.getOrPut(clipId) {
-                val resolvedCfg = cfgBytes ?: ByteArray(0)
-                PlayJob(clipId, resolvedCfg).also { j ->
+                PlayJob(clipId, cfgBytes).also { j ->
                     thread(name = "st-voice-play-$clipId", isDaemon = true) {
                         runCatching {
                             decodeAndPlay(j)
@@ -323,14 +332,16 @@ class VoicePlayer(
                         activeJobs.remove(clipId)
                         if (activeJobs.isEmpty()) {
                             isSpeaking = false
-                            EnhancedMusicPlayerManager.playerInstance.value?.volume = 1.0f
                         }
                     }
                 }
             }
 
-        job.pieces.put(frames)
+        if (job.cfg == null && cfgBytes != null) job.cfg = cfgBytes
+
+        job.pieces.put(VoicePiece(sequence, frames, isLast))
         if (isLast) {
+            job.lastSequence = sequence
             job.ended = true
         }
     }
@@ -339,19 +350,20 @@ class VoicePlayer(
         activeJobs.values.forEach { it.stopped = true }
         activeJobs.clear()
         isSpeaking = false
-        EnhancedMusicPlayerManager.playerInstance.value?.volume = 1.0f
     }
 
     private fun decodeAndPlay(job: PlayJob) {
-        if (job.cfg.isEmpty()) return
+        val configDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+        while (job.cfg == null && !job.stopped && System.nanoTime() < configDeadline) {
+            Thread.sleep(25)
+        }
+        val codecConfig = job.cfg ?: return
 
-        // Auto-duck music playback volume during active voice reception
         isSpeaking = true
-        EnhancedMusicPlayerManager.playerInstance.value?.volume = 0.65f
 
         val format =
             MediaFormat.createAudioFormat(MIME, RATE, 1).apply {
-                setByteBuffer("csd-0", ByteBuffer.wrap(job.cfg))
+            setByteBuffer("csd-0", ByteBuffer.wrap(codecConfig))
             }
 
         val codec =
@@ -387,19 +399,36 @@ class VoicePlayer(
         val info = MediaCodec.BufferInfo()
         var pts = 0L
         val frames = ArrayDeque<ByteArray>()
+        val pendingPieces = sortedMapOf<Int, VoicePiece>()
         var inputDone = false
         var waitedMs = 0L
+        var missingSequenceWaitMs = 0L
+        var nextSequence = 0
 
         try {
             while (!job.stopped) {
                 if (frames.isEmpty() && !inputDone) {
                     val piece = job.pieces.poll(100, TimeUnit.MILLISECONDS)
                     if (piece != null) {
-                        frames.addAll(piece)
+                        pendingPieces.putIfAbsent(piece.sequence, piece)
                         waitedMs = 0L
                     } else {
                         waitedMs += 100L
-                        if ((job.ended && job.pieces.isEmpty()) || waitedMs > 3500L) {
+                        if (pendingPieces.containsKey(nextSequence)) {
+                            missingSequenceWaitMs = 0L
+                        } else if (pendingPieces.isNotEmpty()) {
+                            missingSequenceWaitMs += 100L
+                            if (missingSequenceWaitMs >= 350L) {
+                                nextSequence = pendingPieces.firstKey()
+                                missingSequenceWaitMs = 0L
+                            }
+                        }
+                        while (true) {
+                            val ready = pendingPieces.remove(nextSequence) ?: break
+                            frames.addAll(ready.frames)
+                            nextSequence++
+                        }
+                        if ((job.lastSequence?.let { nextSequence > it } == true) || waitedMs > 3500L) {
                             inputDone = true
                         }
                     }
