@@ -40,7 +40,6 @@ import io.github.aedev.flow.sharetogether.model.RoomChatMessage
 
 private val ReactionEmojis = listOf("❤️", "🔥", "👏", "🚀", "😂")
 
-
 @Composable
 internal fun ColumnScope.RoomChatTab(
     messages: List<RoomChatMessage>,
@@ -194,5 +193,3 @@ private fun ChatBubble(msg: RoomChatMessage) {
         }
     }
 }
-
-

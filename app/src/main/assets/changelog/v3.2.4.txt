@@ -1,0 +1,9 @@
+OPENTUBE CHANGE LOG
+VERSION: 3.2.4
+DATE: 2026-12-05
+STATUS: stable
+
+HIGHLIGHTS
+- Share Together Stability & Voice Controls: Improved Nostr relay pool handling, room messaging, playback sync engine, and voice/chat room controls
+- Updater Error Diagnostics: Added detailed HTTP and network failure logging when fetching GitHub releases
+- Permanent Signing & Store Inventory Fixes: Fixed unit tests and Kotlin formatting checks while keeping the permanent official OpenTube signing key

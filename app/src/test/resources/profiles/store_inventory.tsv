@@ -106,6 +106,7 @@ cache_dir	subtitles/	main:data/localmedia/LocalSubtitles.kt	CACHE	-	Subtitles ex
 cache_dir	local_covers/	main:data/localmedia/LocalCovers.kt	CACHE	-	Covers extracted from local files; shared.
 cache_dir	exoplayer/, exoplayer_music/	main:player/cache/SharedPlayerCacheProvider.kt	CACHE	-	Media caches; shared (video keyed by expiring URLs, music by video id).
 cache_dir	updates/	github:updater/UpdateDownloadWorker.kt	DEVICE	-	Downloaded APKs.
+cache_dir	updates/	github:updater/AppUpdateInstaller.kt	DEVICE	-	Downloaded APK lookup for direct FileProvider install fallback.
 sqlite_file	newpipe_history_*.db, newpipe_playlists_*.db	main:data/local/BackupRepository.kt	CACHE	-	Opens the temporary import copies.
 sqlite_file	metrolist_import_*.db	main:data/local/MetrolistImporter.kt	CACHE	-	Opens the temporary import copy.
 external_files_dir	downloads/ (Media3 download cache)	main:di/DownloadModule.kt	DEVICE	-	Legacy song downloads.

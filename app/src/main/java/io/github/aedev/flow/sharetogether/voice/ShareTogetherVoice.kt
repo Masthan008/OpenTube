@@ -161,7 +161,11 @@ class VoiceRecorder(
             }
 
         running = true
-        if (runCatching { record.startRecording(); record.recordingState == AudioRecord.RECORDSTATE_RECORDING }.getOrDefault(false).not()) {
+        if (runCatching {
+                record.startRecording()
+                record.recordingState == AudioRecord.RECORDSTATE_RECORDING
+            }.getOrDefault(false).not()
+        ) {
             running = false
             record.release()
             runCatching { codec.stop() }
@@ -363,7 +367,7 @@ class VoicePlayer(
 
         val format =
             MediaFormat.createAudioFormat(MIME, RATE, 1).apply {
-            setByteBuffer("csd-0", ByteBuffer.wrap(codecConfig))
+                setByteBuffer("csd-0", ByteBuffer.wrap(codecConfig))
             }
 
         val codec =

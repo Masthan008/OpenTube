@@ -1,7 +1,4 @@
 package io.github.aedev.flow.sharetogether.ui
-import androidx.compose.runtime.getValue
-import io.github.aedev.flow.sharetogether.model.SyncMediaState
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,10 +43,10 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.sharetogether.model.RoomControlMode
 import io.github.aedev.flow.sharetogether.model.RoomMember
 import io.github.aedev.flow.sharetogether.model.RoomRole
+import io.github.aedev.flow.sharetogether.model.SyncMediaState
 import io.github.aedev.flow.sharetogether.player.ShareTogetherSyncEngine
 import io.github.aedev.flow.sharetogether.session.ShareTogetherManager
 import io.github.aedev.flow.sharetogether.session.ShareTogetherSession
-
 
 @Composable
 internal fun RoomMembersTab(

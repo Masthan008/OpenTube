@@ -40,23 +40,29 @@ object ShareTogetherManager {
     private val roomMessaging by lazy { ShareTogetherRoomMessaging(this) }
     internal val json = Json { ignoreUnknownKeys = true }
 
-    internal val _session = MutableStateFlow<ShareTogetherSession?>(null)
+    private val _session = MutableStateFlow<ShareTogetherSession?>(null)
     val session: StateFlow<ShareTogetherSession?> = _session.asStateFlow()
+    internal val sessionState: MutableStateFlow<ShareTogetherSession?> get() = _session
 
-    internal val _members = MutableStateFlow<List<RoomMember>>(emptyList())
+    private val _members = MutableStateFlow<List<RoomMember>>(emptyList())
     val members: StateFlow<List<RoomMember>> = _members.asStateFlow()
+    internal val membersState: MutableStateFlow<List<RoomMember>> get() = _members
 
-    internal val _chatMessages = MutableStateFlow<List<RoomChatMessage>>(emptyList())
+    private val _chatMessages = MutableStateFlow<List<RoomChatMessage>>(emptyList())
     val chatMessages: StateFlow<List<RoomChatMessage>> = _chatMessages.asStateFlow()
+    internal val chatMessagesState: MutableStateFlow<List<RoomChatMessage>> get() = _chatMessages
 
-    internal val _recentReactions = MutableStateFlow<List<RoomEmojiReaction>>(emptyList())
+    private val _recentReactions = MutableStateFlow<List<RoomEmojiReaction>>(emptyList())
     val recentReactions: StateFlow<List<RoomEmojiReaction>> = _recentReactions.asStateFlow()
+    internal val recentReactionsState: MutableStateFlow<List<RoomEmojiReaction>> get() = _recentReactions
 
-    internal val _isMicMuted = MutableStateFlow(true)
+    private val _isMicMuted = MutableStateFlow(true)
     val isMicMuted: StateFlow<Boolean> = _isMicMuted.asStateFlow()
+    internal val isMicMutedState: MutableStateFlow<Boolean> get() = _isMicMuted
 
-    internal val _isDeafened = MutableStateFlow(false)
+    private val _isDeafened = MutableStateFlow(false)
     val isDeafened: StateFlow<Boolean> = _isDeafened.asStateFlow()
+    internal val isDeafenedState: MutableStateFlow<Boolean> get() = _isDeafened
 
     private val _isConnecting = MutableStateFlow(false)
     val isConnecting: StateFlow<Boolean> = _isConnecting.asStateFlow()
@@ -64,8 +70,9 @@ object ShareTogetherManager {
     private val _connectedRelaysCount = MutableStateFlow(0)
     val connectedRelaysCount: StateFlow<Int> = _connectedRelaysCount.asStateFlow()
 
-    internal val _remoteMediaState = MutableStateFlow<SyncMediaState?>(null)
+    private val _remoteMediaState = MutableStateFlow<SyncMediaState?>(null)
     val remoteMediaState: StateFlow<SyncMediaState?> = _remoteMediaState.asStateFlow()
+    internal val remoteMediaStateFlow: MutableStateFlow<SyncMediaState?> get() = _remoteMediaState
 
     private var relayPool: NostrRelayPool? = null
     private var activeSecretKey: SecretKeySpec? = null
@@ -148,42 +155,44 @@ object ShareTogetherManager {
         pool.start(topicTag)
 
         // Observe connected relays count
-        relayCountJob = scope.launch {
-            pool.connectedCount.collect { count ->
-                _connectedRelaysCount.value = count
+        relayCountJob =
+            scope.launch {
+                pool.connectedCount.collect { count ->
+                    _connectedRelaysCount.value = count
+                }
             }
-        }
 
-        relayReadinessJob = scope.launch {
-            while (isActive && _session.value?.myMemberId == hostMemberId) {
-                if (pool.connectedCount.value == 0) {
-                    delay(500)
-                    continue
-                }
-                val current = _session.value ?: break
-                val stateFrame =
-                    ShareTogetherFrame.RoomState(
-                        roomCode = current.roomCode,
-                        hostId = current.myMemberId,
-                        members = _members.value,
-                        controlMode = current.controlMode,
-                        mediaState = _remoteMediaState.value,
-                    )
-                val eventId = publishFrame(stateFrame)
-                if (eventId == null) {
-                    delay(500)
-                    continue
-                }
-                val accepted =
-                    withTimeoutOrNull(6_000) {
-                        pool.acceptedEventIds.first { eventId in it }
+        relayReadinessJob =
+            scope.launch {
+                while (isActive && _session.value?.myMemberId == hostMemberId) {
+                    if (pool.connectedCount.value == 0) {
+                        delay(500)
+                        continue
                     }
-                if (accepted != null) {
-                    _isConnecting.value = false
-                    break
+                    val current = _session.value ?: break
+                    val stateFrame =
+                        ShareTogetherFrame.RoomState(
+                            roomCode = current.roomCode,
+                            hostId = current.myMemberId,
+                            members = _members.value,
+                            controlMode = current.controlMode,
+                            mediaState = _remoteMediaState.value,
+                        )
+                    val eventId = publishFrame(stateFrame)
+                    if (eventId == null) {
+                        delay(500)
+                        continue
+                    }
+                    val accepted =
+                        withTimeoutOrNull(6_000) {
+                            pool.acceptedEventIds.first { eventId in it }
+                        }
+                    if (accepted != null) {
+                        _isConnecting.value = false
+                        break
+                    }
                 }
             }
-        }
 
         // Listen for incoming frames from participants
         eventConsumerJob =
@@ -280,11 +289,12 @@ object ShareTogetherManager {
         relayPool = pool
         pool.start(topicTag)
 
-        relayCountJob = scope.launch {
-            pool.connectedCount.collect { count ->
-                _connectedRelaysCount.value = count
+        relayCountJob =
+            scope.launch {
+                pool.connectedCount.collect { count ->
+                    _connectedRelaysCount.value = count
+                }
             }
-        }
 
         var isRoomAcknowledged = false
 

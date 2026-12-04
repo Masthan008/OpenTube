@@ -1,18 +1,13 @@
 package io.github.aedev.flow.sharetogether.ui
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import io.github.aedev.flow.sharetogether.model.RoomChatMessage
-import io.github.aedev.flow.sharetogether.model.RoomMember
-import io.github.aedev.flow.sharetogether.model.RoomRole
-import io.github.aedev.flow.sharetogether.session.ShareTogetherSession
-
 import android.Manifest
-import android.content.pm.PackageManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,13 +23,13 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -44,9 +39,12 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aedev.flow.R
+import io.github.aedev.flow.sharetogether.model.RoomChatMessage
 import io.github.aedev.flow.sharetogether.model.RoomControlMode
+import io.github.aedev.flow.sharetogether.model.RoomMember
+import io.github.aedev.flow.sharetogether.model.RoomRole
 import io.github.aedev.flow.sharetogether.session.ShareTogetherManager
-
+import io.github.aedev.flow.sharetogether.session.ShareTogetherSession
 
 /**
  * Full Share Together Room sheet: Room setup, participant list, voice controls, and live chat.
@@ -70,15 +68,16 @@ fun ShareTogetherSheet(
     val connectedRelays by ShareTogetherManager.connectedRelaysCount.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
-    val micPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            if (!ShareTogetherManager.toggleMicMute()) {
-                Toast.makeText(context, context.getString(R.string.share_together_mic_start_failed), Toast.LENGTH_SHORT).show()
+    val micPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                if (!ShareTogetherManager.toggleMicMute()) {
+                    Toast.makeText(context, context.getString(R.string.share_together_mic_start_failed), Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                Toast.makeText(context, context.getString(R.string.share_together_mic_permission_denied), Toast.LENGTH_SHORT).show()
             }
-        } else {
-            Toast.makeText(context, context.getString(R.string.share_together_mic_permission_denied), Toast.LENGTH_SHORT).show()
         }
-    }
     var selectedTab by remember { mutableIntStateOf(0) }
     var joinCodeInput by remember { mutableStateOf("") }
     var chatInput by remember { mutableStateOf("") }
@@ -137,7 +136,12 @@ fun ShareTogetherSheet(
                             avatarId = avatarId,
                             onResult = { joined ->
                                 if (!joined) {
-                                    Toast.makeText(context, context.getString(R.string.share_together_join_failed), Toast.LENGTH_SHORT).show()
+                                    Toast
+                                        .makeText(
+                                            context,
+                                            context.getString(R.string.share_together_join_failed),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
                                 }
                             },
                         )
@@ -197,7 +201,12 @@ fun ShareTogetherSheet(
                                     PackageManager.PERMISSION_GRANTED
                                 ) {
                                     if (!ShareTogetherManager.toggleMicMute()) {
-                                        Toast.makeText(context, context.getString(R.string.share_together_mic_start_failed), Toast.LENGTH_SHORT).show()
+                                        Toast
+                                            .makeText(
+                                                context,
+                                                context.getString(R.string.share_together_mic_start_failed),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
                                     }
                                 } else {
                                     micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)

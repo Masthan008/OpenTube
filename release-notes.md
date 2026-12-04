@@ -1,20 +1,20 @@
-# OpenTube v3.2.3
+# OpenTube v3.2.4
 
-**Release date:** 2026-12-02
+**Release date:** 2026-12-05
 **Status:** Stable
 **Developer:** Masthan Valli ([@Masthan008](https://github.com/Masthan008))
 
-Welcome to **OpenTube v3.2.3**!
-This release resolves the Android in-app and manual APK update conflict caused by ephemeral CI signing keys, locks all GitHub Releases to the permanent official OpenTube signing certificate (`SHA-256: c194e3b1...`), and adds a pre-install certificate check in the in-app updater.
+Welcome to **OpenTube v3.2.4**!
+This release builds on `v3.2.3`'s permanent release signing and updater certificate check with Share Together reliability improvements, detailed updater fetch diagnostics, and CI test/formatting fixes across all flavors.
 
 > **One-Time Note for Existing Users (v3.1.0 – v3.2.2):**
-> Earlier CI releases (`v3.1.0`, `v3.2.0`, `v3.2.1`, `v3.2.2`) were signed with temporary per-build certificates. Because Android blocks updating an app across different certificates, please export a backup in **Settings → Backup & Restore**, uninstall the old version **once**, and install **OpenTube v3.2.3**. Every update from `v3.2.3` onward (`v3.2.4`, etc.) will install cleanly in-place!
+> Earlier CI releases (`v3.1.0`–`v3.2.2`) used ephemeral signing keys. If you have not yet upgraded to `v3.2.3+`, export a backup in **Settings → Backup & Restore**, uninstall the old build once, and install **OpenTube v3.2.4**. Every future update from `v3.2.3+` installs smoothly in-place.
 
-## What's New in OpenTube v3.2.3
+## What's New in OpenTube v3.2.4
 
-- **Permanent Official Signing Certificate Enforced in CI**:
-  - Updated GitHub Release workflows to decode the permanent OpenTube keystore from secrets and verify `apksigner` SHA-256 (`c194e3b123a172bc27754a0c666ccad04f45eb56a104caf41fa2aa552c0319ad`) on every APK before publishing.
-- **Pre-Install Updater Signature Guard**:
-  - `UpdateDownloadWorker` now checks the downloaded APK's signing certificate against your currently installed build prior to invoking Android PackageInstaller, preventing silent installer failures and linking directly to GitHub Releases if a clean reinstall is needed.
-- **Ecosystem Connection**:
-  - Connected `https://open-tube-website.vercel.app/` directly to live OpenTube Android & Desktop GitHub Releases.
+- **Share Together Room & Voice Stability**:
+  - Refactored `ShareTogetherManager` into focused room frame and messaging handlers (`ShareTogetherRoomFrameHandler`, `ShareTogetherRoomMessaging`) and stabilized Nostr relay pool sync, voice controls, and room tabs/chat UI.
+- **Updater Diagnostics**:
+  - `UpdateRepository` now logs clear HTTP status and network exception details when release fetches fail, with dedicated unit coverage.
+- **CI Test & Formatting Fixes**:
+  - Updated `store_inventory.tsv` for `AppUpdateInstaller`'s `cacheDir/updates` FileProvider fallback and resolved Kotlin formatting violations (`spotlessCheck`).

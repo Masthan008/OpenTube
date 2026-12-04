@@ -6,14 +6,18 @@ import io.github.aedev.flow.sharetogether.model.ShareTogetherFrame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal class ShareTogetherRoomMessaging(private val manager: ShareTogetherManager) {
+internal class ShareTogetherRoomMessaging(
+    private val manager: ShareTogetherManager,
+) {
     private val scope get() = manager.scope
-    private val _session get() = manager._session
-    private val _chatMessages get() = manager._chatMessages
-    private val _recentReactions get() = manager._recentReactions
+    private val sessionState get() = manager.sessionState
+    private val chatMessagesState get() = manager.chatMessagesState
+    private val recentReactionsState get() = manager.recentReactionsState
+
     private fun publishFrame(frame: ShareTogetherFrame) = manager.publishFrame(frame)
+
     fun sendChatMessage(text: String) {
-        val currentSession = _session.value ?: return
+        val currentSession = sessionState.value ?: return
         if (text.isBlank()) return
 
         val msg =
@@ -23,7 +27,7 @@ internal class ShareTogetherRoomMessaging(private val manager: ShareTogetherMana
                 senderAvatarId = currentSession.myAvatarId,
                 text = text.trim(),
             )
-        _chatMessages.value += msg
+        chatMessagesState.value += msg
         publishFrame(ShareTogetherFrame.Chat(msg))
     }
 
@@ -32,13 +36,13 @@ internal class ShareTogetherRoomMessaging(private val manager: ShareTogetherMana
      */
 
     fun sendEmojiReaction(emoji: String) {
-        val currentSession = _session.value ?: return
+        val currentSession = sessionState.value ?: return
         val reaction =
             RoomEmojiReaction(
                 emoji = emoji,
                 senderName = currentSession.myName,
             )
-        _recentReactions.value += reaction
+        recentReactionsState.value += reaction
         publishFrame(ShareTogetherFrame.Reaction(reaction))
 
         val reactionMsg =
@@ -48,11 +52,11 @@ internal class ShareTogetherRoomMessaging(private val manager: ShareTogetherMana
                 text = "${currentSession.myName} reacted $emoji",
                 isSystem = true,
             )
-        _chatMessages.value += reactionMsg
+        chatMessagesState.value += reactionMsg
 
         scope.launch {
             delay(3500)
-            _recentReactions.value = _recentReactions.value.filter { it.id != reaction.id }
+            recentReactionsState.value = recentReactionsState.value.filter { it.id != reaction.id }
         }
     }
 }
