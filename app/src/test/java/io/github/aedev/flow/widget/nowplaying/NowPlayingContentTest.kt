@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class)
@@ -39,7 +40,7 @@ class NowPlayingContentTest {
 
     @Test
     fun aPausedCardShowsTheTrackAndAStillClock() =
-        runGlanceAppWidgetUnitTest {
+        runGlanceAppWidgetUnitTest(timeout = 10.seconds) {
             setAppWidgetSize(RoomyCard)
             setContext(context)
             provideComposable { NowPlayingContent(snapshot(), artwork = null) }
@@ -51,7 +52,7 @@ class NowPlayingContentTest {
 
     @Test
     fun whilePlayingTheElapsedTimeIsLeftToTheLaunchersClock() =
-        runGlanceAppWidgetUnitTest {
+        runGlanceAppWidgetUnitTest(timeout = 10.seconds) {
             setAppWidgetSize(RoomyCard)
             setContext(context)
             provideComposable { NowPlayingContent(snapshot(isPlaying = true), artwork = null) }
@@ -61,7 +62,7 @@ class NowPlayingContentTest {
 
     @Test
     fun aLikedTrackOffersToRemoveTheLike() =
-        runGlanceAppWidgetUnitTest {
+        runGlanceAppWidgetUnitTest(timeout = 10.seconds) {
             setAppWidgetSize(NowPlayingLayout.POSTER.size)
             setContext(context)
             provideComposable { NowPlayingContent(snapshot(isLiked = true), artwork = null) }
@@ -70,7 +71,7 @@ class NowPlayingContentTest {
 
     @Test
     fun theSmallLayoutLeadsWithTheTitle() =
-        runGlanceAppWidgetUnitTest {
+        runGlanceAppWidgetUnitTest(timeout = 10.seconds) {
             setAppWidgetSize(NowPlayingLayout.SMALL.size)
             setContext(context)
             provideComposable { NowPlayingContent(snapshot(), artwork = null) }
@@ -79,7 +80,7 @@ class NowPlayingContentTest {
 
     @Test
     fun nothingPlayingSaysSo() =
-        runGlanceAppWidgetUnitTest {
+        runGlanceAppWidgetUnitTest(timeout = 10.seconds) {
             setAppWidgetSize(NowPlayingLayout.STRIP.size)
             setContext(context)
             provideComposable { NowPlayingContent(snapshot = null, artwork = null) }

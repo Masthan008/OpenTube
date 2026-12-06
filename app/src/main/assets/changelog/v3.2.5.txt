@@ -1,0 +1,8 @@
+OPENTUBE CHANGE LOG
+VERSION: 3.2.5
+DATE: 2026-12-06
+STATUS: stable
+
+HIGHLIGHTS
+- CI & Widget Test Stability: Increased Glance widget test timeout in NowPlayingContentTest and PlaylistContentTest so Robolectric cold-start initialization never flakes on CI runners
+- Permanent Signing & Diagnostics: Verified Android Lint and cross-flavor builds alongside the permanent OpenTube signing certificate and updater diagnostics

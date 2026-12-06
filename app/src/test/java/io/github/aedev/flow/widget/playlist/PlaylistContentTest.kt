@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class)
@@ -49,7 +50,7 @@ class PlaylistContentTest {
 
     @Test
     fun theListShowsEachVideoWithItsChannelAndLength() =
-        runGlanceAppWidgetUnitTest {
+        runGlanceAppWidgetUnitTest(timeout = 10.seconds) {
             setAppWidgetSize(ListCell)
             setContext(context)
             provideComposable { PlaylistContent(WidgetPlaylistContent(watchLater, items), null, emptyMap(), choose = null) }
@@ -62,7 +63,7 @@ class PlaylistContentTest {
 
     @Test
     fun theListHeaderOffersRefreshAndPlay() =
-        runGlanceAppWidgetUnitTest {
+        runGlanceAppWidgetUnitTest(timeout = 10.seconds) {
             setAppWidgetSize(ListCell)
             setContext(context)
             provideComposable { PlaylistContent(WidgetPlaylistContent(watchLater, items), null, emptyMap(), choose = null) }
@@ -72,7 +73,7 @@ class PlaylistContentTest {
 
     @Test
     fun anEmptyPlaylistSaysSoAndOffersNothingToPlay() =
-        runGlanceAppWidgetUnitTest {
+        runGlanceAppWidgetUnitTest(timeout = 10.seconds) {
             setAppWidgetSize(ListCell)
             setContext(context)
             provideComposable {
@@ -84,7 +85,7 @@ class PlaylistContentTest {
 
     @Test
     fun whileRefreshingTheButtonGivesWayToProgress() =
-        runGlanceAppWidgetUnitTest {
+        runGlanceAppWidgetUnitTest(timeout = 10.seconds) {
             setAppWidgetSize(ListCell)
             setContext(context)
             provideComposable {
@@ -95,7 +96,7 @@ class PlaylistContentTest {
 
     @Test
     fun aDeletedPlaylistAsksForAnother() =
-        runGlanceAppWidgetUnitTest {
+        runGlanceAppWidgetUnitTest(timeout = 10.seconds) {
             setAppWidgetSize(ListCell)
             setContext(context)
             provideComposable { PlaylistContent(WidgetPlaylistContent(null, emptyList()), null, emptyMap(), choose = null) }
@@ -104,7 +105,7 @@ class PlaylistContentTest {
 
     @Test
     fun aSmallCellShowsTheCountUnderTheName() =
-        runGlanceAppWidgetUnitTest {
+        runGlanceAppWidgetUnitTest(timeout = 10.seconds) {
             setAppWidgetSize(DpSize(170.dp, 180.dp))
             setContext(context)
             provideComposable { PlaylistContent(WidgetPlaylistContent(watchLater, items), null, emptyMap(), choose = null) }
