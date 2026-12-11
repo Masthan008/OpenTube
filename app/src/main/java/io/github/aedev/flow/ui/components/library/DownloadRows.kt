@@ -43,6 +43,7 @@ import io.github.aedev.flow.data.local.entity.DownloadWithItems
 import io.github.aedev.flow.data.music.DownloadedTrack
 import io.github.aedev.flow.data.video.DownloadProgressUpdate
 import io.github.aedev.flow.data.video.DownloadedVideo
+import io.github.aedev.flow.data.video.downloader.work.DownloadWaitReason
 import io.github.aedev.flow.ui.components.music.sheet.LocalMusicMenus
 import io.github.aedev.flow.ui.components.shared.ArtworkThumbnail
 import io.github.aedev.flow.ui.components.shared.ExplicitBadge
@@ -54,6 +55,7 @@ import io.github.aedev.flow.ui.components.shared.MediaRowDefaults
 import io.github.aedev.flow.ui.components.shared.MediaThumbnail
 import io.github.aedev.flow.ui.components.shared.MediaThumbnailDefaults
 import io.github.aedev.flow.ui.components.shared.card.LocalVideoCardPreferences
+import io.github.aedev.flow.ui.components.shared.card.rememberKnownCardTitle
 import io.github.aedev.flow.ui.components.shared.quickactions.VideoQuickActionsBottomSheet
 import io.github.aedev.flow.utils.formatYouTubeRelativeTime
 
@@ -91,11 +93,12 @@ internal fun VideoDownloadItem(
     rowThumbnailWidth: Dp = MediaThumbnailDefaults.VideoWidth,
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val title = rememberKnownCardTitle(video.video)
     val supporting = downloadSupportingLine(video.quality, video.fileSize, video.downloadedAt)
     val onLongClick = if (selectionMode) null else ({ showMenu = true })
     if (asCard) {
         LibraryVideoCard(
-            title = video.video.title,
+            title = title,
             subtitle = video.video.channelName,
             supporting = supporting,
             onClick = onClick,
@@ -115,7 +118,7 @@ internal fun VideoDownloadItem(
         }
     } else {
         MediaRow(
-            title = video.video.title,
+            title = title,
             modifier = modifier,
             subtitle = video.video.channelName,
             supporting = supporting,
@@ -206,15 +209,43 @@ internal fun ActiveDownloadRow(
                     Formatter.formatShortFileSize(context, it.totalBytes),
                 )
             }
+    val waitingFor = progress?.waitingFor?.takeIf { status == DownloadItemStatus.PENDING }
+    val shortBy = progress?.storageShortBy?.takeIf { it > 0L }?.let { Formatter.formatShortFileSize(context, it) }
     val statusText =
-        when {
-            isMerging -> stringResource(R.string.download_merging_audio_video)
-            status == DownloadItemStatus.PENDING -> stringResource(R.string.download_status_queued)
-            isPaused -> stringResource(R.string.download_status_paused_template, percent, stringResource(R.string.download_status_paused))
-            status == DownloadItemStatus.FAILED -> stringResource(R.string.download_status_failed)
-            status == DownloadItemStatus.CANCELLED -> stringResource(R.string.download_status_cancelled)
-            bytes != null -> "$bytes $separator ${stringResource(R.string.download_progress_percent, percent)}"
-            else -> stringResource(R.string.download_progress_percent, percent)
+        when (activeDownloadStatus(status, isMerging, waitingFor)) {
+            ActiveDownloadStatus.FAILED -> {
+                stringResource(progress?.failure?.message ?: R.string.download_status_failed)
+            }
+
+            ActiveDownloadStatus.CANCELLED -> {
+                stringResource(R.string.download_status_cancelled)
+            }
+
+            ActiveDownloadStatus.MERGING -> {
+                stringResource(R.string.download_merging_audio_video)
+            }
+
+            ActiveDownloadStatus.WAITING_NETWORK -> {
+                stringResource(R.string.download_waiting_network)
+            }
+
+            ActiveDownloadStatus.WAITING_STORAGE -> {
+                shortBy?.let { stringResource(R.string.download_waiting_storage_amount, it) }
+                    ?: stringResource(R.string.download_waiting_storage)
+            }
+
+            ActiveDownloadStatus.QUEUED -> {
+                stringResource(R.string.download_status_queued)
+            }
+
+            ActiveDownloadStatus.PAUSED -> {
+                stringResource(R.string.download_status_paused_template, percent, stringResource(R.string.download_status_paused))
+            }
+
+            ActiveDownloadStatus.PROGRESS -> {
+                bytes?.let { "$it $separator ${stringResource(R.string.download_progress_percent, percent)}" }
+                    ?: stringResource(R.string.download_progress_percent, percent)
+            }
         }
 
     val actions: @Composable RowScope.() -> Unit = {
@@ -274,6 +305,37 @@ internal fun ActiveDownloadRow(
         }
     }
 }
+
+internal enum class ActiveDownloadStatus {
+    FAILED,
+    CANCELLED,
+    MERGING,
+    WAITING_NETWORK,
+    WAITING_STORAGE,
+    QUEUED,
+    PAUSED,
+    PROGRESS,
+}
+
+/**
+ * What an unfinished download's row says. A stopped run comes first, so a download that failed
+ * while merging never reads "Merging" in red (#2550).
+ */
+internal fun activeDownloadStatus(
+    status: DownloadItemStatus,
+    isMerging: Boolean,
+    waitingFor: DownloadWaitReason?,
+): ActiveDownloadStatus =
+    when {
+        status == DownloadItemStatus.FAILED -> ActiveDownloadStatus.FAILED
+        status == DownloadItemStatus.CANCELLED -> ActiveDownloadStatus.CANCELLED
+        isMerging -> ActiveDownloadStatus.MERGING
+        waitingFor == DownloadWaitReason.NETWORK -> ActiveDownloadStatus.WAITING_NETWORK
+        waitingFor == DownloadWaitReason.STORAGE -> ActiveDownloadStatus.WAITING_STORAGE
+        status == DownloadItemStatus.PENDING -> ActiveDownloadStatus.QUEUED
+        status == DownloadItemStatus.PAUSED -> ActiveDownloadStatus.PAUSED
+        else -> ActiveDownloadStatus.PROGRESS
+    }
 
 /**
  * Beside a 152 dp thumbnail, two 48 dp buttons leave a phone's title only a few letters wide, so

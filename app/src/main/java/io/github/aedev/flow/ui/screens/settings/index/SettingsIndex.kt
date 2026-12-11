@@ -27,10 +27,12 @@ internal object SettingsIndex {
             TopicsIndex.all +
             IntegrationsIndex.all +
             ScrobblingIndex.all +
+            DiscordPresenceIndex.all +
             ProfilesIndex.all +
             BackupIndex.all +
             DownloadsIndex.all +
             LocalMediaIndex.all +
+            ChannelAutoDownloadIndex.all +
             NotificationsIndex.all +
             NetworkIndex.all +
             HistoryIndex.all +

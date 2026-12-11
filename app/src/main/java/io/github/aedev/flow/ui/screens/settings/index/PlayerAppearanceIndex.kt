@@ -1,6 +1,7 @@
 package io.github.aedev.flow.ui.screens.settings.index
 
 import io.github.aedev.flow.R
+import io.github.aedev.flow.ui.components.settings.SettingAvailability
 import io.github.aedev.flow.ui.components.settings.SettingEntry
 import io.github.aedev.flow.ui.components.settings.SettingsDestination
 
@@ -13,6 +14,7 @@ internal object PlayerAppearanceIndex {
         summary: Int? = null,
         section: Int,
         revealVia: String? = null,
+        availability: SettingAvailability = SettingAvailability.Always,
     ) = SettingEntry(
         key = "player_appearance.$key",
         title = title,
@@ -20,6 +22,7 @@ internal object PlayerAppearanceIndex {
         section = section,
         revealVia = revealVia,
         destination = page,
+        availability = availability,
     )
 
     val sliderStyle =
@@ -83,8 +86,46 @@ internal object PlayerAppearanceIndex {
             R.string.player_appearance_lyrics_on_cover_title,
             R.string.player_appearance_lyrics_on_cover_subtitle,
             R.string.settings_section_music_player,
+        )
+    val lyricsBackdrop =
+        entry(
+            "music_lyrics_backdrop",
+            R.string.player_appearance_lyrics_backdrop_title,
+            section = R.string.settings_section_music_player,
+            revealVia = lyricsOnCover.key,
+        )
+    val immersiveLook =
+        entry(
+            "music_immersive_look",
+            R.string.player_appearance_immersive_look_title,
+            R.string.player_appearance_immersive_look_subtitle,
+            R.string.settings_section_music_player,
             revealVia = musicBackground.key,
         )
+    val immersiveFullArtwork =
+        entry(
+            "music_immersive_full_artwork",
+            R.string.player_appearance_full_artwork_title,
+            R.string.player_appearance_full_artwork_subtitle,
+            R.string.settings_section_music_player,
+            revealVia = musicBackground.key,
+        )
+    val hideTitle =
+        entry(
+            "music_player_hide_title",
+            R.string.player_appearance_hide_title_title,
+            R.string.player_appearance_hide_title_subtitle,
+            R.string.settings_section_music_player,
+        )
+    val lyricLine =
+        entry(
+            "music_lyric_line",
+            R.string.player_appearance_lyric_line_title,
+            R.string.player_appearance_lyric_line_subtitle,
+            R.string.settings_section_music_player,
+        )
+    val musicCoverTap =
+        entry("music_cover_tap", R.string.player_appearance_cover_tap_title, section = R.string.settings_section_music_player)
     val hideMusicArtwork =
         entry(
             "hide_music_artwork",
@@ -99,11 +140,34 @@ internal object PlayerAppearanceIndex {
             R.string.player_appearance_animated_artwork_subtitle,
             R.string.settings_section_music_player,
         )
+    val animatedArtworkSource =
+        entry(
+            "animated_artwork_source",
+            R.string.player_appearance_animated_artwork_source_title,
+            R.string.player_appearance_animated_artwork_source_subtitle,
+            R.string.settings_section_music_player,
+            revealVia = animatedArtwork.key,
+        )
+    val animatedArtworkFirst =
+        entry(
+            "animated_artwork_first",
+            R.string.player_appearance_animated_artwork_first_title,
+            section = R.string.settings_section_music_player,
+            revealVia = animatedArtworkSource.key,
+        )
     val animatedArtworkWifiOnly =
         entry(
             "animated_artwork_wifi_only",
             R.string.player_appearance_animated_artwork_wifi_title,
             R.string.player_appearance_animated_artwork_wifi_subtitle,
+            R.string.settings_section_music_player,
+            revealVia = animatedArtwork.key,
+        )
+    val animatedArtworkQuality =
+        entry(
+            "animated_artwork_quality",
+            R.string.player_appearance_animated_artwork_quality_title,
+            R.string.player_appearance_animated_artwork_quality_subtitle,
             R.string.settings_section_music_player,
             revealVia = animatedArtwork.key,
         )
@@ -121,18 +185,26 @@ internal object PlayerAppearanceIndex {
             section = R.string.settings_section_music_player,
             revealVia = artworkControlColors.key,
         )
+    val musicButtonStyle =
+        entry(
+            "music_button_style",
+            R.string.player_appearance_button_style_title,
+            R.string.player_appearance_button_style_subtitle,
+            R.string.settings_section_music_player,
+        )
     val splitTransport =
         entry(
             "music_split_transport",
             R.string.player_appearance_split_transport_title,
             R.string.player_appearance_split_transport_subtitle,
             R.string.settings_section_music_player,
+            revealVia = musicButtonStyle.key,
         )
-    val sleepTimerButton =
+    val playerButtons =
         entry(
-            "music_sleep_timer_button",
-            R.string.player_appearance_sleep_timer_button_title,
-            R.string.player_appearance_sleep_timer_button_subtitle,
+            "music_player_buttons",
+            R.string.player_appearance_player_buttons_title,
+            R.string.player_appearance_player_buttons_subtitle,
             R.string.settings_section_music_player,
         )
     val miniCoverShape =
@@ -203,9 +275,21 @@ internal object PlayerAppearanceIndex {
     val miniLongPress =
         entry("mini_long_press", R.string.player_appearance_mini_long_press_title, section = R.string.settings_section_music_mini_player)
     val queueSwipeLeft =
-        entry("queue_swipe_left", R.string.queue_swipe_left, R.string.queue_swipe_subtitle, R.string.settings_section_music_player)
+        entry(
+            "queue_swipe_left",
+            R.string.queue_swipe_left,
+            R.string.queue_swipe_subtitle,
+            R.string.settings_section_music_player,
+            availability = SettingAvailability.NotOnTv,
+        )
     val queueSwipeRight =
-        entry("queue_swipe_right", R.string.queue_swipe_right, R.string.queue_swipe_subtitle, R.string.settings_section_music_player)
+        entry(
+            "queue_swipe_right",
+            R.string.queue_swipe_right,
+            R.string.queue_swipe_subtitle,
+            R.string.settings_section_music_player,
+            availability = SettingAvailability.NotOnTv,
+        )
     val adaptiveSize =
         entry(
             "adaptive_size",
@@ -262,6 +346,13 @@ internal object PlayerAppearanceIndex {
             R.string.player_settings_glow_battery_saver_subtitle,
             R.string.settings_section_video_player,
         )
+    val ambientMotion =
+        entry(
+            "ambient_motion",
+            R.string.player_settings_ambient_motion,
+            R.string.player_settings_ambient_motion_subtitle,
+            R.string.settings_section_video_player,
+        )
     val videoArtworkColors =
         entry(
             "video_artwork_colors",
@@ -289,6 +380,7 @@ internal object PlayerAppearanceIndex {
             R.string.player_appearance_gesture_overlay_title,
             R.string.player_appearance_gesture_overlay_subtitle,
             R.string.settings_section_video_player,
+            availability = SettingAvailability.NotOnTv,
         )
     val sidePanelWidth =
         entry(
@@ -316,13 +408,20 @@ internal object PlayerAppearanceIndex {
         )
 
     val miniBarSwipeLeft =
-        entry("mini_bar_swipe_left", R.string.mini_bar_swipe_left, R.string.mini_bar_swipe_subtitle, R.string.settings_section_mini_player)
+        entry(
+            "mini_bar_swipe_left",
+            R.string.mini_bar_swipe_left,
+            R.string.mini_bar_swipe_subtitle,
+            R.string.settings_section_mini_player,
+            availability = SettingAvailability.NotOnTv,
+        )
     val miniBarSwipeRight =
         entry(
             "mini_bar_swipe_right",
             R.string.mini_bar_swipe_right,
             R.string.mini_bar_swipe_subtitle,
             R.string.settings_section_mini_player,
+            availability = SettingAvailability.NotOnTv,
         )
 
     val lyricsAnimation =
@@ -354,13 +453,23 @@ internal object PlayerAppearanceIndex {
             musicBackground,
             followLightTheme,
             lyricsOnCover,
+            lyricsBackdrop,
+            immersiveLook,
+            immersiveFullArtwork,
+            hideTitle,
+            lyricLine,
+            musicCoverTap,
             hideMusicArtwork,
             animatedArtwork,
+            animatedArtworkSource,
+            animatedArtworkFirst,
             animatedArtworkWifiOnly,
+            animatedArtworkQuality,
             artworkControlColors,
             plainControlColors,
+            musicButtonStyle,
             splitTransport,
-            sleepTimerButton,
+            playerButtons,
             miniCoverShape,
             miniCoverMotion,
             miniCoverShapes,
@@ -381,6 +490,7 @@ internal object PlayerAppearanceIndex {
             immersiveGlow,
             immersiveScrollDim,
             glowInBatterySaver,
+            ambientMotion,
             videoArtworkColors,
             groupedQuality,
             paidPromotion,

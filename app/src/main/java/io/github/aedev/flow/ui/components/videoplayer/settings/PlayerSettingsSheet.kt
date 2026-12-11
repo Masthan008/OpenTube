@@ -49,6 +49,7 @@ fun SettingsMenuDialog(
     onAutoplayToggle: (Boolean) -> Unit,
     onSkipSilenceToggle: (Boolean) -> Unit,
     onVolumeNormalizationToggle: (Boolean) -> Unit,
+    onStableVolumeToggle: (Boolean) -> Unit = {},
     subtitleStyle: SubtitleStyle,
     onSubtitleStyleChange: (SubtitleStyle) -> Unit,
     onLoopToggle: (Boolean) -> Unit,
@@ -56,6 +57,8 @@ fun SettingsMenuDialog(
     onAmbientModeToggle: (Boolean) -> Unit = {},
     ambientGlowEnabled: Boolean? = null,
     onAmbientGlowToggle: (Boolean) -> Unit = {},
+    zoomToFillEnabled: Boolean? = null,
+    onZoomToFillToggle: (Boolean) -> Unit = {},
     sphericalViewEnabled: Boolean? = null,
     onSphericalViewToggle: (Boolean) -> Unit = {},
     sphericalMotionEnabled: Boolean? = null,
@@ -71,10 +74,13 @@ fun SettingsMenuDialog(
     onSponsorBlockToggle: (off: Boolean) -> Unit = {},
     notePositionMs: Long? = null,
     onAddNote: () -> Unit = {},
+    onSaveFrame: (() -> Unit)? = null,
     expandedHeight: Dp? = null,
     collapsedHeight: Dp = 0.dp,
     enableVerticalDismiss: Boolean = true,
     useGroupedQualitySelector: Boolean = false,
+    highFrameRateHidden: Boolean = false,
+    onStreamOnline: (() -> Unit)? = null,
     onSheetProgressChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -164,9 +170,12 @@ fun SettingsMenuDialog(
                         onAutoplayToggle = onAutoplayToggle,
                         onSkipSilenceToggle = onSkipSilenceToggle,
                         onVolumeNormalizationToggle = onVolumeNormalizationToggle,
+                        onStableVolumeToggle = onStableVolumeToggle,
                         onAmbientModeToggle = onAmbientModeToggle,
                         ambientGlowEnabled = ambientGlowEnabled,
                         onAmbientGlowToggle = onAmbientGlowToggle,
+                        zoomToFillEnabled = zoomToFillEnabled,
+                        onZoomToFillToggle = onZoomToFillToggle,
                         sponsorBlockSegmentCount = sponsorBlockSegmentCount,
                         sponsorBlockOffForVideo = sponsorBlockOffForVideo,
                         onSponsorBlockToggle = onSponsorBlockToggle,
@@ -177,6 +186,8 @@ fun SettingsMenuDialog(
                         sphericalMotionEnabled = sphericalMotionEnabled,
                         onSphericalMotionToggle = onSphericalMotionToggle,
                         sphericalDragSpeed = sphericalDragSpeed,
+                        onSaveFrame =
+                            onSaveFrame?.let { save -> { sheetState.dismiss(save) } },
                     )
                 }
 
@@ -186,10 +197,18 @@ fun SettingsMenuDialog(
                         currentQuality = playerState.currentQuality,
                         currentQualityKey = playerState.currentQualityKey,
                         useGroupedQualitySelector = useGroupedQualitySelector,
+                        highFrameRateHidden = highFrameRateHidden,
                         onQualitySelected = {
                             onQualitySelected(it)
                             sheetState.dismiss()
                         },
+                        onStreamOnline =
+                            onStreamOnline?.let { stream ->
+                                {
+                                    stream()
+                                    sheetState.dismiss()
+                                }
+                            },
                     )
                 }
 

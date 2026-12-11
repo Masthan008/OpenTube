@@ -1,18 +1,19 @@
-# OpenTube v3.2.5
+# OpenTube v3.3.0
 
-**Release date:** 2026-12-06
+**Release date:** 2026-12-11
 **Status:** Stable
 **Developer:** Masthan Valli ([@Masthan008](https://github.com/Masthan008))
 
-Welcome to **OpenTube v3.2.5**!
-This release resolves the Glance widget unit-test timeout under CI load and ships the stabilized Share Together rooms, updater failure diagnostics, and permanent official release signing.
+Welcome to **OpenTube v3.3.0**!
+This major update brings all upstream Flow animations, gestures, player enhancements, music player modes, QuackJS on-device stream decoding, SABR PO tokens, and battery/memory optimizations together with OpenTube's **Share Together**, **Origin Island**, **OpenAnimation**, Android TV support, and permanent release signing.
 
-> **One-Time Note for Existing Users (v3.1.0 – v3.2.2):**
-> Earlier CI releases (`v3.1.0`–`v3.2.2`) used ephemeral signing keys. If you have not yet upgraded to `v3.2.3+`, export a backup in **Settings → Backup & Restore**, uninstall the old build once, and install **OpenTube v3.2.5**. Every future update from `v3.2.3+` installs smoothly in-place.
+## What's New in OpenTube v3.3.0
 
-## What's New in OpenTube v3.2.5
-
-- **Widget Unit-Test & CI Stability**:
-  - Updated `NowPlayingContentTest` and `PlaylistContentTest` to use a 10-second `runGlanceAppWidgetUnitTest` timeout, eliminating cold-start CI flakes in `Unit tests`.
-- **Share Together & Updater Diagnostics**:
-  - Includes Share Together room/voice stabilization and detailed `UpdateRepository` release-fetch error logging.
+- **Animations, Gestures & UI Motion**:
+  - Tab fade-through transitions & shared artwork transitions (`SharedArtwork`), scroll-under translucent status bar headers, bottom navigation bar riding the player smoothly, unrestricted pinch-to-resize on the mini player, pull-up fine scrub strip, two-finger playback speed swipe, double-tap seek indicator pill, chapter haptic ticks, and selectable loading shimmer/pulse animations — seamlessly alongside **OpenAnimation** and **Origin Island**.
+- **Video Player, Home Previews & Live DVR**:
+  - Home muted card autoplay previews with interactive controls, full-width video card style, Save Video Frame as PNG, hold `Space` to play faster, audio-bar control card, Stable Volume, 30 fps limit, customizable action buttons & Share Sheet, full Live DVR window with behind-live chip & live scrub previews, threaded comments with creator heart avatars, and rich descriptions/posts/Shorts comments.
+- **Music Player & Discovery**:
+  - Immersive cover tap & full-screen cover with lyrics, Classic & Vintage button styles, customizable action bar, pause/play fade, pause between tracks, Spotify Canvas animated artwork, free OpenMusic similarity fallback & Discover endless radio, rich artist sections (Latest Release, Live Performances, Playlists, About), forming-shapes song recognition, and Spotify Exportify CSV playlist import.
+- **Streaming Engine, Privacy & Polish**:
+  - On-device `QuackJS` signature/n-parameter solver, Web & Mobile-Web homepage PO tokens for SABR, selectable stream client, customizable Discord Rich Presence & scrobble webhooks, up to 20 profiles, swipeable Explore categories, keyboard-free search & query corrections, and battery/memory optimizations.

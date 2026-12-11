@@ -28,9 +28,10 @@ import io.github.aedev.flow.ui.components.shared.FeedPagingFooter
 import io.github.aedev.flow.ui.components.shared.MediaShortCard
 import io.github.aedev.flow.ui.components.shared.ShortCardDefaults
 import io.github.aedev.flow.ui.components.shared.card.MediaVideoCard
-import io.github.aedev.flow.ui.components.shared.card.VideoCardLayout
+import io.github.aedev.flow.ui.components.shared.card.VideoCardDensity
 import io.github.aedev.flow.ui.components.shared.dismissKeyboardOnPress
 import io.github.aedev.flow.ui.components.shared.rememberFeedGridPlan
+import io.github.aedev.flow.ui.utils.peekOrNull
 
 /** Every callback the result surfaces need, threaded through one object rather than nine parameters. */
 data class SearchResultActions(
@@ -62,7 +63,7 @@ fun SearchResults(
             layout = feedLayout,
             listMode = isGridMode,
             itemCount = pagingItems.itemCount,
-            spansOwnRow = { index -> pagingItems.peek(index).spansRow() },
+            spansOwnRow = { index -> pagingItems.peekOrNull(index).spansRow() },
             includeLastRun = pagingItems.loadState.append.endOfPaginationReached,
             itemsKey = pagingItems.itemSnapshotList,
         )
@@ -76,18 +77,16 @@ fun SearchResults(
     ) {
         items(
             count = pagingItems.itemCount,
-            key = { index -> pagingItems.peek(index).itemKey(index) },
-            contentType = { index -> pagingItems.peek(index).contentType() },
-            span = { index -> plan.span(index, pagingItems.peek(index).spansRow(), maxLineSpan) },
+            key = { index -> pagingItems.peekOrNull(index).itemKey(index) },
+            contentType = { index -> pagingItems.peekOrNull(index).contentType() },
+            span = { index -> plan.span(index, pagingItems.peekOrNull(index).spansRow(), maxLineSpan) },
         ) { index ->
             when (val item = pagingItems[index]) {
                 is SearchResultItem.VideoResult -> {
                     MediaVideoCard(
                         video = item.video,
-                        layout = if (plan.isListCard(index)) VideoCardLayout.Row else VideoCardLayout.Stacked,
+                        spec = plan.videoCard(index),
                         onClick = { actions.onVideoClick(item.video) },
-                        thumbnailWidth = plan.listThumbnailWidth,
-                        density = plan.cardDensity,
                     )
                 }
 
@@ -117,8 +116,7 @@ fun SearchResults(
                 is SearchResultItem.ShelfResult -> {
                     SearchShelf(
                         shelf = item,
-                        asThumbnailRows = isGridMode || !feedLayout.isCompact,
-                        thumbnailWidth = plan.listThumbnailWidth,
+                        card = plan.card(asRow = isGridMode || !feedLayout.isCompact, density = VideoCardDensity.Regular),
                         onVideoClick = actions.onVideoClick,
                         onShortsClick = actions.onShortsClick,
                         onChannelClick = { actions.onChannelClick(Channel(it, "", "", 0)) },
@@ -168,8 +166,8 @@ fun SearchShortsGrid(
     ) {
         items(
             count = pagingItems.itemCount,
-            key = { index -> pagingItems.peek(index).itemKey(index) },
-            contentType = { index -> pagingItems.peek(index).contentType() },
+            key = { index -> pagingItems.peekOrNull(index).itemKey(index) },
+            contentType = { index -> pagingItems.peekOrNull(index).contentType() },
         ) { index ->
             (pagingItems[index] as? SearchResultItem.VideoResult)?.let { result ->
                 MediaShortCard(

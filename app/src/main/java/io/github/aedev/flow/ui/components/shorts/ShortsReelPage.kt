@@ -1,5 +1,6 @@
 package io.github.aedev.flow.ui.components.shorts
 
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -18,11 +19,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,10 +37,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -56,17 +62,20 @@ import io.github.aedev.flow.ui.components.shared.MediaSeekBar
 import io.github.aedev.flow.ui.components.shared.sharedSubscriptionBellViewModel
 import io.github.aedev.flow.ui.components.shared.toggleHapticType
 import io.github.aedev.flow.ui.components.videoplayer.ambient.VideoAmbientBackground
+import io.github.aedev.flow.ui.components.videoplayer.ambient.isPlayingFlow
 import io.github.aedev.flow.ui.components.videoplayer.ambient.rememberAmbientFrame
 import io.github.aedev.flow.ui.components.videoplayer.overlay.SpeedBoostOverlay
+import io.github.aedev.flow.ui.components.videoplayer.subtitle.Media3SubtitleOverlay
 import io.github.aedev.flow.ui.screens.shorts.ShortsViewModel
 import io.github.aedev.flow.ui.theme.PlayerScrim
 import io.github.aedev.flow.utils.formatViewCount
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 private const val PAUSE_INDICATOR_MS = 600L
 private const val ON_DEMAND_CONTROLS_MS = 2_000L
-private const val FAST_FORWARD_SPEED = 2.0f
+internal const val SHORTS_FAST_FORWARD_SPEED = 2.0f
 private const val CENTRE_TAP_MIN = 0.25f
 private const val CENTRE_TAP_MAX = 0.75f
 private val ChromeStartPadding = 16.dp
@@ -78,6 +87,7 @@ private val AutoScrollBadgeEndPadding = 16.dp
 internal fun ShortsReelPage(
     short: ShortVideo,
     isActive: Boolean,
+    attachSurface: Boolean,
     pageIndex: Int,
     viewModel: ShortsViewModel,
     settings: ShortsReelSettings,
@@ -86,6 +96,7 @@ internal fun ShortsReelPage(
     actions: ShortsReelActions,
     modifier: Modifier = Modifier,
     bottomNavOverlayPadding: Dp = 0.dp,
+    keyHoldActive: Boolean = false,
 ) {
     val context = LocalContext.current
     val style = settings.style
@@ -98,6 +109,8 @@ internal fun ShortsReelPage(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val playerPool = remember { ShortsPlayerPool.getInstance() }
+    val renderedVideoIds = playerPool.renderedVideoIds.collectAsState()
+    val firstFrameShown by remember(short.id) { derivedStateOf { short.id in renderedVideoIds.value } }
     val video = remember(short) { short.toVideo() }
 
     val isLiked by remember(short.id) { viewModel.isVideoLikedState(short.id) }.collectAsState()
@@ -105,6 +118,7 @@ internal fun ShortsReelPage(
     val bell = sharedSubscriptionBellViewModel()
     val notifyingChannelIds by bell.notifyingChannelIds.collectAsState()
     val isSaved by remember(short.id) { viewModel.isShortSavedState(short.id) }.collectAsState()
+    val captionState by playerPool.captionState.collectAsState()
 
     // In Picture-in-Picture the window is a thumbnail: every overlay drawn at its authored size
     // would bury the reel it is meant to annotate, so the page renders the video and nothing else.
@@ -120,6 +134,8 @@ internal fun ShortsReelPage(
     val seekBarBottomPadding = bottomNavOverlayPadding.coerceAtLeast(0.dp)
     val controlsBottomPadding = seekBarBottomPadding + ShortsOverlayDefaults.ControlsBottomOffset
     val seekBarInteractionSource = remember { MutableInteractionSource() }
+    // Captions rest on the title and channel rows, whose size changes from reel to reel, clear of the action rail.
+    var metadataSize by remember { mutableStateOf(IntSize.Zero) }
 
     val playerView =
         remember {
@@ -129,11 +145,14 @@ internal fun ShortsReelPage(
                 setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                 setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                // Captions are drawn by Media3SubtitleOverlay, in the video player's caption style.
+                subtitleView?.visibility = View.GONE
             }
         }
     val ambientActive = isActive && settings.ambientModeEnabled && !isInPip
-    val ambientFrame = rememberAmbientFrame(playerView, ambientActive) { playerPool.ownedPlayer(pageIndex, short.id)?.isPlaying == true }
     var attachedPlayer by remember { mutableStateOf<Player?>(null) }
+    val ambientPlaying = remember(attachedPlayer) { attachedPlayer?.isPlayingFlow() ?: flowOf(false) }
+    val ambientFrames = rememberAmbientFrame(playerView, ambientActive && attachedPlayer != null, ambientPlaying)
     var ambientVideoAspect by remember { mutableStateOf<Float?>(null) }
 
     ShortsReelPlaybackEffects(
@@ -142,6 +161,7 @@ internal fun ShortsReelPage(
         short = short,
         pageIndex = pageIndex,
         isActive = isActive,
+        attachSurface = attachSurface,
         settings = settings,
         pageState = pageState,
         sessionState = sessionState,
@@ -205,7 +225,7 @@ internal fun ShortsReelPage(
     ) {
         if (ambientActive) {
             VideoAmbientBackground(
-                frame = ambientFrame.frame,
+                frames = ambientFrames,
                 videoAspect = ambientVideoAspect,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -214,10 +234,26 @@ internal fun ShortsReelPage(
         AndroidView(factory = { playerView }, modifier = Modifier.fillMaxSize())
 
         ShortsReelPoster(
-            visible = !pageState.hasStartedPlaying && !pageState.isBuffering,
+            visible = !firstFrameShown,
             videoId = short.id,
             thumbnailUrl = short.thumbnailUrl,
         )
+
+        val caption = captionState.selected.takeIf { isActive && !isInPip && captionState.videoId == short.id }
+        val captionArea =
+            with(LocalDensity.current) {
+                DpSize(ChromeStartPadding + metadataSize.width.toDp(), controlsBottomPadding + metadataSize.height.toDp())
+            }.takeIf { controlsVisible && metadataSize != IntSize.Zero }
+        if (caption != null) {
+            Media3SubtitleOverlay(
+                enabled = true,
+                isAutoGenerated = caption.isAutoGenerated,
+                style = settings.subtitleStyle,
+                bottomPadding = (captionArea?.height ?: controlsBottomPadding).plus(ShortsOverlayDefaults.CaptionsGap).value,
+                player = attachedPlayer,
+                modifier = captionArea?.let { Modifier.width(it.width) } ?: Modifier,
+            )
+        }
 
         Box(
             modifier =
@@ -246,16 +282,15 @@ internal fun ShortsReelPage(
                                 } finally {
                                     if (pageState.isFastForwarding) {
                                         pageState.isFastForwarding = false
-                                        playerPool.resetPlaybackSpeed()
+                                        playerPool.endSpeedBoost()
                                     }
                                 }
                             },
                             onLongPress = { offset ->
                                 if (style.controlsOnDemand && isCentreTap(offset, size)) {
                                     actions.onCommentsClick()
-                                } else {
-                                    pageState.isFastForwarding = true
-                                    playerPool.setPlaybackSpeed(FAST_FORWARD_SPEED)
+                                } else if (!playerPool.isSpeedBoosting) {
+                                    pageState.isFastForwarding = playerPool.beginSpeedBoost(SHORTS_FAST_FORWARD_SPEED)
                                 }
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             },
@@ -264,8 +299,8 @@ internal fun ShortsReelPage(
         )
 
         SpeedBoostOverlay(
-            isVisible = pageState.isFastForwarding,
-            speed = FAST_FORWARD_SPEED,
+            isVisible = pageState.isFastForwarding || keyHoldActive,
+            speed = { SHORTS_FAST_FORWARD_SPEED },
             modifier =
                 Modifier
                     .align(Alignment.TopCenter)
@@ -332,6 +367,7 @@ internal fun ShortsReelPage(
                     modifier =
                         Modifier
                             .weight(1f)
+                            .onSizeChanged { metadataSize = it }
                             .padding(end = MetadataEndPadding),
                 )
                 ShortsActionRail(

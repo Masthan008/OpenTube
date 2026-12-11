@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconToggleButton
@@ -31,6 +32,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.model.Video
+import io.github.aedev.flow.player.RepeatMode
+import io.github.aedev.flow.player.next
 import io.github.aedev.flow.ui.components.shared.FlowBottomSheet
 import io.github.aedev.flow.ui.components.shared.FlowSheetHeader
 import io.github.aedev.flow.ui.components.shared.defaultSheetExpandedHeight
@@ -51,9 +54,9 @@ fun FlowPlaylistQueueBottomSheet(
     queueVideos: List<Video>,
     currentQueueIndex: Int,
     playlistTitle: String?,
-    isLooping: Boolean,
+    repeatMode: RepeatMode,
     isShuffled: Boolean,
-    onLoopToggle: (Boolean) -> Unit,
+    onRepeatModeChange: (RepeatMode) -> Unit,
     onShuffleToggle: (Boolean) -> Unit,
     onPlayVideoAtIndex: (Int) -> Unit,
     onRemoveVideoAtIndex: (Int) -> Unit,
@@ -64,7 +67,6 @@ fun FlowPlaylistQueueBottomSheet(
     enableVerticalDismiss: Boolean = true,
     onSheetProgressChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
-    footer: (@Composable () -> Unit)? = null,
 ) {
     val sheetState = rememberFlowBottomSheetState()
     val listState = rememberLazyListState()
@@ -101,10 +103,18 @@ fun FlowPlaylistQueueBottomSheet(
         if (fromIndex != null && toIndex >= 0 && fromIndex != toIndex) onMoveVideoAtIndex(fromIndex, toIndex)
     }
 
-    LaunchedEffect(currentQueueIndex) {
-        if (currentQueueIndex >= 0 && currentQueueIndex < queueVideos.size) {
-            listState.scrollToItem(currentQueueIndex)
+    var positioned by remember { mutableStateOf(false) }
+    val currentInQueue = currentQueueIndex in queueVideos.indices
+    LaunchedEffect(currentQueueIndex, currentInQueue) {
+        if (!currentInQueue) return@LaunchedEffect
+        val target = queueScrollTarget(currentQueueIndex)
+        if (!positioned) {
+            listState.scrollToItem(target)
+            positioned = true
+            return@LaunchedEffect
         }
+        queueScrollJump(target, listState.firstVisibleItemIndex)?.let { listState.scrollToItem(it) }
+        listState.animateScrollToItem(target)
     }
 
     FlowBottomSheet(
@@ -134,10 +144,17 @@ fun FlowPlaylistQueueBottomSheet(
                         contentDescription = stringResource(R.string.shuffle),
                     )
                     QueueModeToggle(
-                        checked = isLooping,
-                        onCheckedChange = onLoopToggle,
-                        imageVector = Icons.Rounded.Repeat,
-                        contentDescription = stringResource(R.string.repeat),
+                        checked = repeatMode != RepeatMode.OFF,
+                        onCheckedChange = { onRepeatModeChange(repeatMode.next()) },
+                        imageVector = if (repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        contentDescription =
+                            stringResource(
+                                when (repeatMode) {
+                                    RepeatMode.OFF -> R.string.repeat_mode_off
+                                    RepeatMode.ALL -> R.string.repeat_mode_all
+                                    RepeatMode.ONE -> R.string.repeat_mode_one
+                                },
+                            ),
                     )
                 },
             )
@@ -184,7 +201,6 @@ fun FlowPlaylistQueueBottomSheet(
                 }
             }
         }
-        footer?.invoke()
     }
 }
 

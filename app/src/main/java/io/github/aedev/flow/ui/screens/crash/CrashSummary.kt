@@ -8,6 +8,11 @@ private const val NEW_ISSUE_URL = "https://github.com/Masthan008/OpenTube/issues
 private const val APP_PACKAGE = "io.github.aedev.flow"
 private const val MAX_URL_LOG_CHARS = 1_500
 private const val MAX_URL_ACTUAL_CHARS = 300
+private const val MAX_URL_CONTEXT_CHARS = 700
+private const val CONTEXT_STEPS = 5
+private const val HEAP_STEP = " heap: heap "
+private const val MAX_URL_HOLDINGS_CHARS = 200
+private const val STEPS_HEADER = "State/Cache Updates Before Crash"
 private const val UNKNOWN_STEPS = "Not known. Flow crashed during normal use; the stack trace is under Logs."
 private const val EXPECTED = "Flow keeps running."
 private const val TOP_FRAMES = 6
@@ -15,6 +20,7 @@ private const val OUTER_FRAMES = 2
 private const val CAUSE_FRAMES = 4
 private const val MAX_CAUSE_HEADER_CHARS = 400
 private const val CAUSED_BY = "Caused by: "
+private const val OUT_OF_MEMORY = "OutOfMemoryError"
 private const val FULL_TRACE = "Full Stack Trace:"
 private const val FRAME_PREFIX = "at "
 private const val R8_SOURCE = "r8-map-id-"
@@ -35,6 +41,12 @@ data class CrashSummary(
     val topFrames: List<String>,
     /** The innermost `Caused by` of a wrapped crash, its header line first, then its frames. */
     val rootCause: List<String> = emptyList(),
+    val thread: String? = null,
+    val heap: String? = null,
+    /** What held memory when an OutOfMemoryError was reported. */
+    val holdings: String? = null,
+    /** The last steps recorded before the crash, oldest first. */
+    val lastSteps: List<String> = emptyList(),
 ) {
     /**
      * The class a title names. Android rethrows some failures as `RuntimeException(cause)`, so the
@@ -75,6 +87,15 @@ fun parseCrashSummary(report: String): CrashSummary {
             ?: rootFrames.firstOrNull()
             ?: frames.firstOrNull()
     val manufacturer = value("Manufacturer")
+    val steps =
+        lines
+            .indexOf(STEPS_HEADER)
+            .takeIf { it >= 0 }
+            ?.let { start -> lines.drop(start + 1).takeWhile { it.isNotEmpty() } }
+            .orEmpty()
+            .filterNot { it.startsWith("No lifecycle") }
+    val usedHeap = value("Used heap")
+    val maxHeap = value("Max heap")
     val model = value("Model")
     return CrashSummary(
         exception = value("Exception")?.substringAfterLast('.') ?: "Crash",
@@ -89,7 +110,25 @@ fun parseCrashSummary(report: String): CrashSummary {
             },
         topFrames = frames.headKeepingOwnFrame(TOP_FRAMES),
         rootCause = rootCause,
+        thread = value("Thread"),
+        heap = if (usedHeap != null && maxHeap != null) "$usedHeap of $maxHeap" else null,
+        holdings = value("Holdings"),
+        lastSteps = lastStepsKeepingHeap(steps, CONTEXT_STEPS),
     )
+}
+
+/**
+ * The last [count] steps. When none of them is a heap sample but an earlier one exists, the latest
+ * sample leads in place of the oldest step, so a memory crash always says what was held (#2542).
+ */
+internal fun lastStepsKeepingHeap(
+    steps: List<String>,
+    count: Int,
+): List<String> {
+    val last = steps.takeLast(count)
+    if (last.any { HEAP_STEP in it }) return last
+    val heap = steps.lastOrNull { HEAP_STEP in it } ?: return last
+    return listOf(heap) + last.takeLast(count - 1)
 }
 
 private fun qualifiedMethod(frame: String): String = frame.removePrefix(FRAME_PREFIX).substringBefore('(')
@@ -112,10 +151,33 @@ private fun isThrowHelper(frame: String): Boolean {
         method.substringBeforeLast('.').substringAfterLast('.') in ThrowHelperClasses
 }
 
-/** The first [count] frames, plus the first of Flow's own frames when it comes later. */
+/**
+ * The first [count] frames, plus the first of Flow's own frames when it comes later and the frame
+ * that called it. R8 merges classes, so that own frame can be a library's in disguise, and its
+ * caller is what says what set the crash off (#2378).
+ */
 private fun List<String>.headKeepingOwnFrame(count: Int): List<String> {
-    val own = drop(count).firstOrNull { APP_PACKAGE in it } ?: return take(count)
-    return take(count) + SKIPPED_FRAMES + own
+    val own = (count until size).firstOrNull { APP_PACKAGE in this[it] } ?: return take(count)
+    return take(count) + SKIPPED_FRAMES + subList(own, minOf(own + 2, size))
+}
+
+/** The thread, the heap and the last steps, which tell a memory crash's cause apart from where it surfaced (#2258). */
+private fun CrashSummary.crashContext(): String? {
+    val head =
+        listOfNotNull(
+            thread?.let { "Thread: $it" },
+            heap?.let { "Heap: $it" },
+            holdings?.let { "Holdings: ${it.take(MAX_URL_HOLDINGS_CHARS)}" },
+        )
+    // The newest steps matter most, so the oldest ones go first when the link runs out of room.
+    val steps = lastSteps.toMutableList()
+
+    fun text() = (head + steps.takeIf { it.isNotEmpty() }?.let { listOf("Before the crash:") + it }.orEmpty()).joinToString("\n")
+    while (text().length > MAX_URL_CONTEXT_CHARS && steps.size > 1) {
+        val oldest = steps.indexOfFirst { HEAP_STEP !in it }.takeIf { it >= 0 && it < steps.lastIndex } ?: 0
+        steps.removeAt(oldest)
+    }
+    return text().takeIf { it.isNotEmpty() }?.take(MAX_URL_CONTEXT_CHARS)
 }
 
 private fun exceptionName(header: String): String? =
@@ -134,7 +196,10 @@ private fun exceptionName(header: String): String? =
  */
 fun CrashSummary.issueUrl(): String {
     // The version rides in the title too: a link opened outside the browser can arrive as a title alone (#1942).
-    val title = "[Bug]: $headline" + (location?.let { " in $it" } ?: "") + (appVersion?.let { " (${it.substringBefore(' ')})" } ?: "")
+    // An OutOfMemoryError's frame is only where the next allocation failed, so naming it filed every
+    // one as a new issue; one title lets the form's duplicate search find the open report (#2645).
+    val titleLocation = location.takeUnless { headline == OUT_OF_MEMORY }
+    val title = "[Bug]: $headline" + (titleLocation?.let { " in $it" } ?: "") + (appVersion?.let { " (${it.substringBefore(' ')})" } ?: "")
     val error = exception + (message?.let { ": $it" } ?: "")
     val cause =
         rootCause
@@ -158,6 +223,7 @@ fun CrashSummary.issueUrl(): String {
             "steps" to UNKNOWN_STEPS,
             "expected" to EXPECTED,
             "actual" to "Flow crashed with $error".take(MAX_URL_ACTUAL_CHARS),
+            crashContext()?.let { "context" to it },
             "logs" to log,
         )
     return NEW_ISSUE_URL + "?" +

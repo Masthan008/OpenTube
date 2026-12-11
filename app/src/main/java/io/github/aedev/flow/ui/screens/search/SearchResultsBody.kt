@@ -2,10 +2,13 @@ package io.github.aedev.flow.ui.screens.search
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -32,6 +35,7 @@ import io.github.aedev.flow.ui.components.FEED_MAX_AUTO_COLUMNS
 import io.github.aedev.flow.ui.components.FeedCardMinWidth
 import io.github.aedev.flow.ui.components.layout.navigation.LocalMediaNavigator
 import io.github.aedev.flow.ui.components.rememberFeedGridLayout
+import io.github.aedev.flow.ui.components.search.SearchCorrectionRow
 import io.github.aedev.flow.ui.components.search.SearchFilterBar
 import io.github.aedev.flow.ui.components.search.SearchResultActions
 import io.github.aedev.flow.ui.components.search.SearchResults
@@ -39,13 +43,17 @@ import io.github.aedev.flow.ui.components.search.SearchShortsGrid
 import io.github.aedev.flow.ui.components.shared.FeedGridSkeleton
 import io.github.aedev.flow.ui.components.shared.FlowEmptyState
 import io.github.aedev.flow.ui.components.shared.FlowErrorState
+import io.github.aedev.flow.ui.components.shared.RetryWhenBackOnline
 import io.github.aedev.flow.ui.components.shared.SubscriptionBellViewModel
 import io.github.aedev.flow.ui.components.shared.quickactions.QuickActionsViewModel
 import io.github.aedev.flow.ui.components.shared.sharedSubscriptionBellViewModel
+import io.github.aedev.flow.utils.LoadErrorKind
 import io.github.aedev.flow.utils.YouTubeLink
 import io.github.aedev.flow.utils.parseYouTubeLink
 
 private val FilterBarVerticalPadding = 4.dp
+private val NoteHorizontalPadding = 16.dp
+private val NoteVerticalPadding = 8.dp
 
 /**
  * Runs typed text as a search with the given filters, or opens it when it is a YouTube link, the way
@@ -103,6 +111,7 @@ internal fun ColumnScope.SearchResultsBody(
     onPlaylistClick: (Playlist) -> Unit,
     onShortsQueue: (ShortsQueueSource) -> Unit,
     dismissKeyboard: () -> Unit,
+    onSearch: (String) -> Unit,
     maxAutoColumns: Int = FEED_MAX_AUTO_COLUMNS,
     minCellWidth: Dp = FeedCardMinWidth,
     bell: SubscriptionBellViewModel = sharedSubscriptionBellViewModel(),
@@ -117,6 +126,19 @@ internal fun ColumnScope.SearchResultsBody(
         onFilterChange = viewModel::updateFilters,
         modifier = Modifier.padding(vertical = FilterBarVerticalPadding),
     )
+
+    RetryWhenBackOnline(pagingItems)
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    uiState.header.correction
+        ?.takeUnless { uiState.exactQuery }
+        ?.let { correction ->
+            SearchCorrectionRow(
+                correction = correction,
+                onSearchExactly = viewModel::searchExactly,
+                onSearchCorrected = onSearch,
+            )
+        }
+    if (uiState.musicFallback) MusicResultsNote()
 
     val refreshState = pagingItems.loadState.refresh
     BoxWithConstraints(modifier = Modifier.weight(1f)) {
@@ -148,7 +170,7 @@ internal fun ColumnScope.SearchResultsBody(
 
             refreshState is LoadState.Error && pagingItems.itemCount == 0 -> {
                 FlowErrorState(
-                    error = refreshState.error.localizedMessage ?: stringResource(R.string.search_failed),
+                    error = stringResource(LoadErrorKind.of(refreshState.error).messageRes(R.string.search_failed)),
                     onRetry = pagingItems::retry,
                 )
             }
@@ -169,6 +191,16 @@ internal fun ColumnScope.SearchResultsBody(
             }
         }
     }
+}
+
+@Composable
+private fun MusicResultsNote() {
+    Text(
+        text = stringResource(R.string.search_age_check_music_results),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = NoteHorizontalPadding, vertical = NoteVerticalPadding),
+    )
 }
 
 private fun SearchFilter.emptyResultsRes(): Int =

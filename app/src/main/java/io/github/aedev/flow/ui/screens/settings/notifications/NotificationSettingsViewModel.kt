@@ -3,6 +3,7 @@ package io.github.aedev.flow.ui.screens.settings.notifications
 import android.content.Context
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.aedev.flow.data.local.InboxSource
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.notification.BackgroundWorkPolicy
 import io.github.aedev.flow.notification.SubscriptionCheckWorker
@@ -25,7 +26,9 @@ class NotificationSettingsViewModel
         val downloads = preferences.notifDownloadsEnabled.asState(true)
         val reminders = preferences.notifRemindersEnabled.asState(true)
         val updates = preferences.notifUpdatesEnabled.asState(true)
+        val updatePageOnLaunch = preferences.updatePageOnLaunch.asState(true)
         val general = preferences.notifGeneralEnabled.asState(true)
+        val inboxSource = preferences.inboxSource.asState(InboxSource.ALL)
         val intervalMinutes = preferences.subscriptionCheckIntervalMinutes.asState(DEFAULT_INTERVAL_MINUTES)
 
         private val _backgroundAllowed = MutableStateFlow(BackgroundWorkPolicy.isBackgroundWorkUnrestricted(context))
@@ -44,6 +47,8 @@ class NotificationSettingsViewModel
 
         fun setNewVideos(value: Boolean) = write { preferences.setNotifNewVideosEnabled(value) }
 
+        fun setInboxSource(source: InboxSource) = write { preferences.setInboxSource(source) }
+
         fun setShorts(value: Boolean) = write { preferences.setNotifShortsEnabled(value) }
 
         fun setDownloads(value: Boolean) = write { preferences.setNotifDownloadsEnabled(value) }
@@ -51,6 +56,8 @@ class NotificationSettingsViewModel
         fun setReminders(value: Boolean) = write { preferences.setNotifRemindersEnabled(value) }
 
         fun setUpdates(value: Boolean) = write { preferences.setNotifUpdatesEnabled(value) }
+
+        fun setUpdatePageOnLaunch(value: Boolean) = write { preferences.setUpdatePageOnLaunch(value) }
 
         fun setGeneral(value: Boolean) = write { preferences.setNotifGeneralEnabled(value) }
 

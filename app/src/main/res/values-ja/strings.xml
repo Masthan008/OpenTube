@@ -237,7 +237,7 @@
     <string name="similar_to">似ているかも</string>
     <string name="music_home_your_subscriptions">登録チャンネル</string>
     <string name="player_settings_ambient_mode">アンビエント モード</string>
-    <string name="home_load_more_failed">より多くのビデオを読み込むことができません</string>
+    <string name="home_load_more_failed">より多くの動画を読み込むことができません</string>
     <string name="home_load_more_failed_body">接続を確認する</string>
     <string name="home_refresh_failed">フィードを更新できません</string>
     <plurals name="subscriptions_refresh_checks_template">
@@ -262,7 +262,7 @@
     <string name="channel_error_log_clip_label">OpenTube チャンネルエラーログ</string>
     <string name="failed_to_load_channel">チャンネルの読み込みに失敗しました</string>
     <string name="conjunction_and">、</string>
-    <string name="streamed_date_template">ストリーミング %1$s</string>
+    <string name="streamed_date_template">%1$s に配信済み</string>
     <string name="channel_and_more_template">%1$s、他 %2$d チャンネル</string>
     <string name="library_section_header">マイコンテンツ</string>
     <string name="library_music_playlists_subtitle">あなたの音楽コレクション</string>
@@ -281,7 +281,7 @@
     <string name="empty_watch_history_body">視聴した動画がここに表示されます</string>
     <string name="library_manage_data_subtitle">キャッシュと履歴を削除</string>
     <string name="empty_description">説明はありません</string>
-    <string name="clear_all">全て削除</string>
+    <string name="clear_all">すべて削除</string>
     <string name="clear_watch_history_alert_title">再生履歴を削除しますか？</string>
     <string name="clear_watch_history_alert_body">これにより、視聴履歴からすべての動画が削除されます。この操作は元に戻せません。</string>
     <string name="history_filter_all_years">すべての年</string>
@@ -294,15 +294,12 @@
     <string name="share_song">曲をシェアする</string>
     <string name="song">歌</string>
     <string name="download_all">すべてダウンロード</string>
-    <plurals name="download_all_confirmation">
-        <item quantity="other">%1$d 個のビデオをすべてダウンロードしますか?これにより、大量のストレージが使用される可能性があります。</item>
-    </plurals>
     <string name="playlist_filter_owned">所有</string>
     <string name="playlist_creation_menu_close">再生リスト作成メニューを閉じる</string>
     <string name="add_to_library">ライブラリに追加</string>
     <string name="failed_to_save_to_library">ライブラリへの保存に失敗しました</string>
     <string name="open">開ける</string>
-    <string name="up_next">次へ</string>
+    <string name="up_next">次</string>
     <string name="lyrics">歌詞</string>
     <string name="music_player_tab_up_next">次へ</string>
     <string name="music_player_tab_lyrics">歌詞</string>
@@ -334,7 +331,7 @@
     <string name="pause">一時停止</string>
     <string name="resume">再開する</string>
     <string name="play">再生</string>
-    <string name="next">次</string>
+    <string name="next">次へ</string>
     <string name="repeat">繰り返す</string>
     <string name="loading_track">トラックを読み込んでいます...</string>
     <string name="error_occurred">エラーが発生しました</string>
@@ -350,7 +347,7 @@
     </plurals>
     <string name="lyrics_saved">歌詞が保存されました</string>
     <string name="lyrics_save_failed">歌詞を保存できませんでした</string>
-    <string name="lyrics_choose_source">歌詞ソースを選択してください</string>
+    <string name="lyrics_choose_source">歌詞ソースを選択</string>
     <string name="lyrics_synced_badge">同期済み</string>
     <string name="lyrics_edit">歌詞を編集する</string>
     <string name="lyrics_copy">歌詞をコピーする</string>
@@ -394,7 +391,7 @@
     <string name="undo">元に戻す</string>
     <string name="subscribed_to">%s を登録しました</string>
     <string name="unsubscribed_from">%s の登録を解除しました</string>
-    <string name="share_video">ビデオを共有する</string>
+    <string name="share_video">動画を共有</string>
     <string name="check_out_video_template">この動画をチェックしてください: %1$s\nhttps://youtube.com/watch?v=%2$s</string>
     <string name="share_link_only_template">https://youtube.com/watch?v=%1$s</string>
     <string name="check_out_short_template">このショートを確認してください: %1$s\nhttps://youtube.com/shorts/%2$s</string>
@@ -404,9 +401,9 @@
     <string name="related_videos">関連動画</string>
     <string name="quality_auto">自動</string>
     <string name="quality_auto_template">自動 (%1$dp)</string>
-    <string name="video_marked_not_interested">興味がないとマークされたビデオ</string>
+    <string name="video_marked_not_interested">興味がないとマークされた動画</string>
     <string name="play_mode_suggestion_title">再生モードの提案</string>
-    <string name="play_mode_suggestion_body">このビデオの長さは 2 分未満です。専門プレーヤーに切り替えますか?</string>
+    <string name="play_mode_suggestion_body">この動画の長さは 2 分未満です。専用のプレーヤーに切り替えますか?</string>
     <string name="shorts_player">Shorts プレーヤー</string>
     <string name="music_player">音楽プレーヤー</string>
     <string name="music_service_disabled">音楽が再生できません。このデバイスでは OpenTube の音楽サービスがオフになっています。</string>
@@ -418,11 +415,11 @@
     <string name="download_deleted">ダウンロードが削除されました</string>
     <string name="action_undo">元に戻す</string>
     <string name="cd_delete_download">%1$s を削除します</string>
-    <string name="cd_video_thumbnail">%1$s のビデオ サムネイル</string>
+    <string name="cd_video_thumbnail">%1$s の動画のサムネイル</string>
     <string name="cd_track_artwork">%1$s のアートワークをトラックする</string>
     <string name="watch_later_unsave">保存を解除して後で見る</string>
     <string name="create">作成する</string>
-    <string name="not_interested_toast">わかった！このようなコンテンツは少なくなります。</string>
+    <string name="not_interested_toast">了解しました。このようなコンテンツは少なくなります。</string>
     <string name="quick_actions_error_template">エラー: %1$s</string>
     <string name="quick_action_watched">見た</string>
     <string name="quick_action_go_to">に行く</string>
@@ -434,30 +431,30 @@
     <string name="mark_as_unwatched">未視聴としてマークする</string>
     <string name="mark_as_unwatched_toast">未視聴としてマークされています</string>
     <string name="i_like_this">似た動画がほしい</string>
-    <string name="i_like_this_toast">わかった！このようなコンテンツがさらに表示されます。</string>
+    <string name="i_like_this_toast">了解しました。このようなコンテンツがさらに表示されるようになります。</string>
     <string name="track_info">トラック情報</string>
     <string name="track_info_subtitle">詳細な技術的および社会的指標</string>
     <string name="channel_id">チャンネルID</string>
     <string name="description_premiered">プレミア公開</string>
-    <string name="description_streamed">ストリーミング</string>
+    <string name="description_streamed">配信済み</string>
     <string name="itag">iタグ</string>
     <string name="mime_type">MIME タイプ</string>
-    <string name="status_upcoming">今後の予定</string>
+    <string name="status_upcoming">公開予定</string>
     <string name="status_live">ライブ</string>
     <string name="video_metadata_template">%1$s • %2$s • %3$s</string>
     <string name="video_metadata_short_template">%1$s • %2$s</string>
     <string name="playlist_video_added_template">%1$s を追加しました</string>
     <string name="premiere_soon">もうすぐプレミア公開</string>
-    <string name="premiere_date_prefix">プレミア %1$s</string>
+    <string name="premiere_date_prefix">%1$s にプレミア公開</string>
     <string name="scheduled_for_prefix">%1$s に予定されています</string>
     <string name="live_in_prefix">ライブ %1$s</string>
-    <string name="upcoming_label">今後の予定</string>
+    <string name="upcoming_label">公開予定</string>
     <string name="upcoming_waiting_count">%1$s 待機中</string>
-    <string name="upcoming_video_overlay_title">このビデオは予定されています。ライブになると、再生のロックが解除されます。</string>
-    <string name="upcoming_video_starts_in">に始まります</string>
-    <string name="upcoming_video_reminder_action">思い出させて</string>
-    <string name="upcoming_video_reminder_enabled">リマインダーセット</string>
-    <string name="upcoming_video_reminder_badge">リマインダーが有効になっています</string>
+    <string name="upcoming_video_overlay_title">この動画は公開予約されています。公開されると再生できるようになります。</string>
+    <string name="upcoming_video_starts_in">始まるのは</string>
+    <string name="upcoming_video_reminder_action">通知する</string>
+    <string name="upcoming_video_reminder_enabled">通知がオン</string>
+    <string name="upcoming_video_reminder_badge">通知が有効</string>
     <string name="file_size">ファイルサイズ</string>
     <string name="duration">長さ</string>
     <string name="copied_to_clipboard">%1$s をコピーしました</string>
@@ -469,12 +466,12 @@
     <string name="subscriptions_music_chip_label">音楽</string>
     <string name="subscriptions_music_badge_cd">音楽の登録チャンネル</string>
     <string name="no_subscriptions_found">登録チャンネルが見つかりませんでした</string>
-    <string name="live_chat">ライブチャット</string>
-    <string name="live_chat_connecting">ライブチャットに接続中…</string>
+    <string name="live_chat">ライブのチャット</string>
+    <string name="live_chat_connecting">ライブのチャットに接続中…</string>
     <string name="live_chat_empty">メッセージを待っています…</string>
-    <string name="live_chat_show">チャットを表示する</string>
-    <string name="live_chat_hide">チャットを非表示にする</string>
-    <string name="live_chat_jump_to_latest">最新のチャットメッセージにジャンプします</string>
+    <string name="live_chat_show">チャットを表示</string>
+    <string name="live_chat_hide">チャットを非表示</string>
+    <string name="live_chat_jump_to_latest">最新のチャットメッセージにジャンプ</string>
     <string name="no_timed_comments">タイムスタンプ付きのコメントはまだありません</string>
     <string name="comment_hearted_by_creator">作り手の心を込めて</string>
     <string name="verified">確認済み</string>
@@ -483,9 +480,6 @@
     <string name="comment_time_edited_template">%1$s (%2$s)</string>
     <string name="reply">返事</string>
     <string name="hide_replies">返信を非表示にする</string>
-    <plurals name="view_replies_template">
-        <item quantity="other">%1$d 件の返信を見る</item>
-    </plurals>
     <string name="load_more_replies">さらに返信を読み込む</string>
     <string name="select_text">テキストの選択</string>
     <string name="pinned_comment">固定コメント</string>
@@ -508,7 +502,7 @@
     <string name="channel_name_clip_label">チャンネル名</string>
     <string name="tags">タグ</string>
     <string name="sb_manual_skip">スキップ</string>
-    <string name="sb_skip_segment">%1$s をスキップします</string>
+    <string name="sb_skip_segment">%1$sをスキップ</string>
     <string name="since">以来</string>
     <string name="add_to_playlist">再生リストに追加</string>
     <string name="start_radio">ラジオを開始する</string>
@@ -531,7 +525,7 @@
     <string name="view_album">アルバムを見る</string>
     <string name="album_art">アルバムアート</string>
     <string name="close_player">プレーヤーを閉じる</string>
-    <string name="chapters">章</string>
+    <string name="chapters">チャプター</string>
     <string name="transcript_unavailable">この動画には文字起こしがありません</string>
     <string name="transcript_search_hint">トランスクリプトの検索</string>
     <string name="transcript_no_matches">検索に一致する行はありません</string>
@@ -541,13 +535,10 @@
     <string name="app_name_uppercase">OPENTUBE</string>
     <string name="notification_badge_9_plus">9+</string>
     <string name="personalized_feed">あなたのパーソナライズされたフィード</string>
-    <plurals name="videos_curated_template">
-        <item quantity="other">あなたのために厳選された %1$d 本の動画</item>
-    </plurals>
     <string name="import_newpipe_backup">NewPipe バックアップのインポート</string>
     <string name="importing_from_backup">NewPipe バックアップから登録チャンネルをインポートしています...</string>
     <string name="search_subscriptions">登録チャンネルの検索</string>
-    <string name="group_all">全て</string>
+    <string name="group_all">すべて</string>
     <string name="manage_groups">グループの管理</string>
     <string name="new_group">新しいグループ</string>
     <string name="edit_group">グループの編集</string>
@@ -559,23 +550,8 @@
     <string name="unsubscribed_from_template">%1$s の登録を解除しました</string>
     <string name="hide_channel_shorts">このチャンネルからのショート動画を非表示</string>
     <string name="show_channel_shorts">このチャンネルからのショート動画を表示</string>
-    <plurals name="course_lessons_count">
-        <item quantity="other">コース · %d レッスン</item>
-    </plurals>
-    <plurals name="videos_count_template">
-        <item quantity="other">%1$d 本の動画</item>
-    </plurals>
-    <plurals name="songs_count_template">
-        <item quantity="other">%1$d 曲</item>
-    </plurals>
     <plurals name="playlists_count_template">
         <item quantity="other">%1$d 個の再生リスト</item>
-    </plurals>
-    <plurals name="shorts_count_template">
-        <item quantity="other">%1$d Shorts</item>
-    </plurals>
-    <plurals name="library_items_count">
-        <item quantity="other">%1$d 個のアイテム</item>
     </plurals>
     <string name="metadata_separator">·</string>
     <string name="list_separator_dot">" 「・」 "</string>
@@ -586,9 +562,6 @@
     <string name="downloads_recover_body">OpenTube は、Download/OpenTube および Music/OpenTube にダウンロードを保存します。以前のインストールでそこに保存されたファイルを一覧表示するには、ビデオとオーディオへのアクセスを許可します。</string>
     <string name="downloads_recover_allow">アクセスを許可する</string>
     <string name="downloads_recover_dismiss">今はしない</string>
-    <plurals name="downloads_recovered_count">
-        <item quantity="other">以前のインストールからのダウンロードが %d 個見つかりました</item>
-    </plurals>
     <string name="downloads_recovered_none">以前のインストールからのダウンロードが見つかりませんでした</string>
     <string name="downloads_find_earlier_title">以前のダウンロードを見つける</string>
     <string name="downloads_find_earlier_running">検索中…</string>
@@ -610,7 +583,7 @@
     <string name="videos_header">動画</string>
     <string name="end_of_results">結果の終了</string>
     <string name="clear_search_history">検索履歴をクリアする</string>
-    <string name="search_filter_all">全て</string>
+    <string name="search_filter_all">すべて</string>
     <string name="search_filter_movies">映画</string>
     <string name="search_filters_title">フィルター</string>
     <string name="search_filters_apply">適用</string>
@@ -648,7 +621,7 @@
     <string name="filter_4k">4K</string>
     <string name="quality_badge_2k">2K</string>
     <string name="quality_badge_qhd">QHD</string>
-    <string name="quality_badge_fhd">フルHD</string>
+    <string name="quality_badge_fhd">FHD</string>
     <string name="quality_badge_sd">SD</string>
     <string name="quality_badge_height_template">%1$dp</string>
     <string name="date_any">いつでも</string>
@@ -669,19 +642,16 @@
     <string name="channel_about_country">国</string>
     <string name="channel_about_videos">動画</string>
     <string name="note_title">メモ</string>
-    <string name="sync_collection_notes">注意事項</string>
+    <string name="sync_collection_notes">ノート</string>
     <string name="note_edit">メモを編集する</string>
     <string name="note_add">メモを追加</string>
     <string name="note_placeholder">自分用のメモを書いてください…</string>
     <string name="note_insert_time">%1$s を挿入</string>
     <string name="note_at_time">%1$s のメモ</string>
-    <string name="notes_title">注意事項</string>
+    <string name="notes_title">ノート</string>
     <string name="notes_library_subtitle">動画やチャンネルに関するメモ</string>
-    <plurals name="notes_count">
-        <item quantity="other">%d 音符</item>
-    </plurals>
     <string name="notes_search_placeholder">メモを検索</string>
-    <string name="notes_filter_all">全て</string>
+    <string name="notes_filter_all">すべて</string>
     <string name="notes_filter_videos">動画</string>
     <string name="notes_filter_channels">チャンネル</string>
     <string name="notes_sort_recent">最近編集した</string>
@@ -692,11 +662,8 @@
     <string name="notes_select">メモを選択する</string>
     <string name="notes_reorder">再注文</string>
     <string name="notes_reorder_title">メモを並べ替える</string>
-    <plurals name="notes_deleted">
-        <item quantity="other">%d 個のメモが削除されました</item>
-    </plurals>
     <string name="notes_empty_title">まだメモはありません</string>
-    <string name="notes_empty_body">動画のメモ ボタンまたはチャンネルの登録メニューから追加します。 12:34 のような時間はリンクになります。</string>
+    <string name="notes_empty_body">動画の メモ ボタンまたはチャンネルの登録メニューから追加します。 12:34 のような時間はリンクになります。</string>
     <string name="notes_no_match_title">一致するノートはありません</string>
     <string name="notes_no_match_body">他の単語または別のフィルターを試してください</string>
     <string name="notes_pick_title">ここで読むメモを選択してください</string>
@@ -710,7 +677,7 @@
     <string name="note_copied">メモをコピーしました</string>
     <string name="note_deleted">メモが削除されました</string>
     <string name="note_unknown_video">動画</string>
-    <string name="note_channel_title">このチャンネルに関する注意事項</string>
+    <string name="note_channel_title">このチャンネルに関するノート</string>
     <string name="note_video_title">この動画についてのメモ</string>
     <string name="content_settings_notes_title">個人的なメモ</string>
     <string name="content_settings_notes_subtitle">チャンネルや動画に関するプライベートなメモを残す</string>
@@ -749,9 +716,6 @@
     <string name="notifications_save_to_watch_later">保存して後で見る</string>
     <string name="notifications_open_settings">通知設定</string>
     <string name="notifications_clear_title">すべての通知をクリアしますか?</string>
-    <plurals name="notifications_clear_body">
-        <item quantity="other">これにより、%d 件の通知が削除されます。これを元に戻すことはできません。</item>
-    </plurals>
     <string name="notifications_clear_confirm">すべてクリア</string>
     <string name="clear_all_notifications">すべての通知をクリアする</string>
     <string name="delete">削除</string>
@@ -819,7 +783,7 @@
     <string name="notif_check_interval">新しいビデオのチェック間隔</string>
     <string name="notif_check_interval_subtitle_template">すべての %s を確認してください</string>
     <string name="notif_check_interval_disabled">バックグラウンド通知チェックが無効になっています</string>
-    <string name="notif_check_interval_off_new_videos">新しいビデオがオフの間はオフ</string>
+    <string name="notif_check_interval_off_new_videos">新しい動画がオフの間はオフ</string>
     <string name="notif_check_interval_dialog_title">チェック間隔</string>
     <string name="notif_check_interval_dialog_body">OpenTube が登録チャンネルの新しい動画をチェックする頻度。</string>
     <string name="notif_interval_15m">15分</string>
@@ -841,7 +805,7 @@
     <string name="settings_item_app_language">アプリの言語</string>
     <string name="settings_item_app_language_subtitle">デバイスの言語を使用するか、手動で言語を選択してください</string>
     <string name="settings_item_buffer">バッファ設定</string>
-    <string name="settings_item_buffer_subtitle">ビデオバッファリング動作を構成する</string>
+    <string name="settings_item_buffer_subtitle">動画のバッファリング動作を構成する</string>
     <string name="settings_item_downloads">ダウンロード設定</string>
     <string name="settings_item_downloads_subtitle">パフォーマンス、ストレージ、スレッド</string>
     <string name="settings_item_region">トレンド地域</string>
@@ -865,14 +829,11 @@
     <string name="appearance_title">外観</string>
     <string name="appearance_subtitle">OpenTube エクスペリエンスをパーソナライズする</string>
     <string name="appearance_current_theme">現在のテーマ</string>
-    <string name="appearance_category_all">全て</string>
+    <string name="appearance_category_all">すべて</string>
     <string name="appearance_category_light">ライト</string>
     <string name="appearance_category_dark">暗い</string>
     <string name="appearance_category_custom">カスタム</string>
     <string name="appearance_category_special">特別</string>
-    <plurals name="appearance_themes_count_all">
-        <item quantity="other">%1$d 個のテーマ</item>
-    </plurals>
     <string name="appearance_applied_toast">適用済み: %1$s</string>
     <string name="appearance_customize_theme">テーマのカスタマイズ</string>
     <string name="appearance_customizer_title">カスタムテーマエディター</string>
@@ -942,15 +903,15 @@
     <string name="icon_name_monochrome">モノクロ</string>
     <string name="icon_name_ghost">おばけ</string>
     <string name="icon_name_dynamic">Material You</string>
-    <string name="icon_name_material_sky">マテリアルスカイ</string>
-    <string name="icon_name_material_mint">材質 ミント</string>
-    <string name="icon_name_expressive_scallop">ホタテ貝</string>
-    <string name="icon_name_expressive_segmented">セグメント化された F</string>
-    <string name="icon_name_expressive_play">サニープレイ</string>
+    <string name="icon_name_material_sky">Material Sky</string>
+    <string name="icon_name_material_mint">Material Mint</string>
+    <string name="icon_name_expressive_scallop">Scallop</string>
+    <string name="icon_name_expressive_segmented">Segmented F</string>
+    <string name="icon_name_expressive_play">Sunny Play</string>
     <string name="icon_name_expressive_sky">スカイクローバー</string>
-    <string name="icon_name_expressive_mint">ミント Flower</string>
+    <string name="icon_name_expressive_mint">ミントフラワー</string>
     <string name="icon_name_expressive_cookie">ナイトクッキー</string>
-    <string name="icon_name_expressive_oval">楕円形</string>
+    <string name="icon_name_expressive_oval">オーバル (楕円)</string>
     <string name="icon_name_expressive_pill">ピル</string>
     <string name="player_appearance_title">選手の外観</string>
     <string name="player_appearance_header">プレーヤーのコントロールをカスタマイズする</string>
@@ -998,13 +959,13 @@
     <string name="player_appearance_brightness_gesture_title">明るさのジェスチャー</string>
     <string name="player_appearance_brightness_gesture_subtitle">全画面表示で左端をスワイプして明るさを調整します</string>
     <string name="player_appearance_remember_brightness_title">明るさを記憶する</string>
-    <string name="player_appearance_remember_brightness_subtitle">次のビデオまで最後の明るさを維持します</string>
+    <string name="player_appearance_remember_brightness_subtitle">次の動画まで最後の明るさを維持します</string>
     <string name="player_appearance_volume_gesture_title">ボリュームジェスチャー</string>
     <string name="player_appearance_volume_gesture_subtitle">全画面表示で右端をスワイプして音量を調整します</string>
     <string name="player_appearance_seek_gesture_title">シークジェスチャー</string>
-    <string name="player_appearance_seek_gesture_subtitle">ビデオを横にスワイプして検索します</string>
+    <string name="player_appearance_seek_gesture_subtitle">動画を横にスワイプして検索します</string>
     <string name="player_appearance_controls_while_loading_title">ロード中のコントロール</string>
-    <string name="player_appearance_controls_while_loading_subtitle">ビデオの読み込みが完了する前にコントロールを表示する</string>
+    <string name="player_appearance_controls_while_loading_subtitle">動画の読み込みが完了する前にコントロールを表示します</string>
     <string name="player_appearance_long_press_speed_title">長押しの再生速度</string>
     <string name="player_appearance_long_press_speed_subtitle">プレーヤーを保持しているときに使用される一時的な速度を選択します</string>
     <string name="player_appearance_long_press_speed_disabled">無効</string>
@@ -1016,7 +977,7 @@
     <string name="mini_player_show">ミニプレーヤーを表示</string>
     <string name="mini_bar_swipe_left">左にスワイプ</string>
     <string name="mini_bar_swipe_right">右にスワイプ</string>
-    <string name="mini_bar_swipe_subtitle">ミュージックバーとバックグラウンドビデオバーの場合</string>
+    <string name="mini_bar_swipe_subtitle">ミュージックバーとバックグラウンド動画バー用</string>
     <string name="queue_swipe_left">キューを左にスワイプ</string>
     <string name="queue_swipe_right">キューを右にスワイプ</string>
     <string name="queue_swipe_subtitle">Up next の曲について</string>
@@ -1029,7 +990,7 @@
     <string name="player_nav_btn_subtitle">ミニプレーヤーに次の動画ボタンと前の動画ボタンを表示します</string>
     <string name="player_appearance_fullscreen_header">全画面表示</string>
     <string name="player_adaptive_size_title">適応型プレーヤー サイズ</string>
-    <string name="player_adaptive_size_subtitle">プレーヤーを拡張して高さの高いビデオを表示します。オフにすると 16:9 が維持されます。</string>
+    <string name="player_adaptive_size_subtitle">プレーヤーを拡張して高さの高い動画を表示します。オフにすると 16:9 が維持されます。</string>
     <string name="player_fullscreen_seekbar_width_title">全画面シークバーの幅</string>
     <string name="player_portrait_seekbar_width_title">縦向きのシークバーの幅</string>
     <string name="player_portrait_seekbar_width_spaced">間隔をあけて</string>
@@ -1050,10 +1011,7 @@
     <string name="player_appearance_frame_step_title">フレームステップボタン</string>
     <string name="player_appearance_frame_step_subtitle">一時停止中に戻る矢印と進む矢印を表示する</string>
     <string name="lyrics_provider_title">歌詞プロバイダー</string>
-    <string name="lyrics_provider_subtitle">好みの歌詞ソースを選択してください</string>
-    <plurals name="lyrics_providers_enabled">
-        <item quantity="other">%1$d / %2$d プロバイダーが有効になっています</item>
-    </plurals>
+    <string name="lyrics_provider_subtitle">お好みの歌詞ソースを選択してください</string>
     <string name="lyrics_provider_lrclib">LrcLib</string>
     <string name="lyrics_provider_better_lyrics">より良い歌詞</string>
     <string name="lyrics_provider_simpmusic">シンプミュージック</string>
@@ -1067,12 +1025,12 @@
     <string name="lyrics_provider_better_lyrics_desc">ワード同期 · Apple Music の歌詞</string>
     <string name="lyrics_provider_lrc_red_desc">ワードシンク・録音によるマッチング</string>
     <string name="lyrics_provider_lyrics_plus_desc">ワード同期</string>
-    <string name="lyrics_provider_simpmusic_desc">ワード同期・ビデオとのマッチング</string>
+    <string name="lyrics_provider_simpmusic_desc">ワード同期・動画とのマッチング</string>
     <string name="lyrics_provider_kugou_desc">ライン同期・中国語曲に強い</string>
     <string name="lyrics_provider_paxsenix_desc">ワード同期</string>
     <string name="lyrics_provider_lrclib_desc">ライン同期・オープンデータベース</string>
     <string name="lyrics_provider_unison_desc">コミュニティ歌詞・小さなカタログ</string>
-    <string name="lyrics_provider_youtube_captions_desc">ライン同期 · ビデオのキャプション</string>
+    <string name="lyrics_provider_youtube_captions_desc">ライン同期 · 動画のキャプション</string>
     <string name="lyrics_provider_youtube_music_desc">プレーンテキスト · 「歌詞」タブ</string>
     <string name="theme_name_system_default">システムのデフォルト</string>
     <string name="theme_desc_system_default">明暗の間でデバイスを追跡します。</string>
@@ -1086,25 +1044,25 @@
     <string name="theme_desc_rose_petal">温かみのある優しいローズトーンの軽やかなパレット。</string>
     <string name="theme_name_sky_blue">スカイブルー</string>
     <string name="theme_desc_sky_blue">明るく開放的なスカイブルーのパレット。</string>
-    <string name="theme_name_cream_paper">クリーム紙</string>
+    <string name="theme_name_cream_paper">クリームペーパー</string>
     <string name="theme_desc_cream_paper">温かみのある紙調で、日中の快適な読書に最適です。</string>
     <string name="theme_name_classic_dark">OpenTube デフォルト</string>
     <string name="theme_desc_classic_dark">YouTube の赤いアクセントが付いたオリジナルの OpenTube パレット。</string>
     <string name="theme_name_true_black">トゥルーブラック</string>
     <string name="theme_desc_true_black">ピュアOLED</string>
-    <string name="theme_name_monochrome">モノクロ</string>
+    <string name="theme_name_monochrome">モノクローム</string>
     <string name="theme_desc_monochrome">最大限の明瞭さを備えた、ニュートラルで気を散らすことのないパレット。</string>
     <string name="theme_name_custom">カスタム</string>
     <string name="theme_desc_custom">すべての色を編集できる独自のパレット。</string>
-    <string name="theme_name_midnight">夜中</string>
+    <string name="theme_name_midnight">ミッドナイト</string>
     <string name="theme_desc_midnight">深夜の視聴に最適な、深く集中した黒。</string>
-    <string name="theme_name_deep_ocean">深海</string>
+    <string name="theme_name_deep_ocean">ディープオーシャン</string>
     <string name="theme_desc_deep_ocean">深い水から引き出される穏やかなブルー。</string>
-    <string name="theme_name_forest">森</string>
+    <string name="theme_name_forest">フォレスト</string>
     <string name="theme_desc_forest">接地面のあるナチュラルなグリーン。</string>
     <string name="theme_name_lavender">ラベンダー</string>
     <string name="theme_desc_lavender">落ち着いたバイオレットの色合いと優しいコントラスト。</string>
-    <string name="theme_name_sunset">日没</string>
+    <string name="theme_name_sunset">サンセット</string>
     <string name="theme_desc_sunset">夜には暖かく鮮やかなオレンジ。</string>
     <string name="theme_name_nebula">星雲</string>
     <string name="theme_desc_nebula">深みのある表面を持つ大胆な宇宙パープル。</string>
@@ -1133,7 +1091,7 @@
     <string name="theme_name_green_apple">グリーンアップル</string>
     <string name="theme_name_yin_yang">陰と陽</string>
     <string name="theme_name_strawberry_daiquiri">ストロベリーダイキリ</string>
-    <string name="theme_name_tide">潮</string>
+    <string name="theme_name_tide">タイド</string>
     <string name="theme_name_sage">セージ</string>
     <string name="theme_name_caffeine">カフェイン</string>
     <string name="theme_desc_catppuccin">落ち着いたパステルカラーのラテとモカをイメージしたカラー。</string>
@@ -1182,23 +1140,23 @@
     <string name="content_settings_home_reselect_refresh_subtitle">上部の「ホーム」をもう一度タップしてリロードします</string>
     <string name="content_settings_home_feed_disabled_title">ホームフィードが無効です</string>
     <string name="content_settings_home_feed_disabled_body">パーソナライズされたおすすめはオフになっています。これはコンテンツ設定で再度有効にすることができます。</string>
-    <string name="content_settings_header_player">ビデオプレーヤー</string>
-    <string name="content_settings_related_card_style_title">関連するビデオカードのスタイル</string>
+    <string name="content_settings_header_player">動画プレーヤー</string>
+    <string name="content_settings_related_card_style_title">関連する動画カードのスタイル</string>
     <string name="content_settings_related_card_style_subtitle">関連動画をプレーヤー パネルに表示する方法を選択します</string>
     <string name="content_settings_related_card_compact">コンパクト</string>
     <string name="content_settings_related_card_compact_desc">サムネイルと情報を並べて表示</string>
     <string name="content_settings_related_card_full_width">全幅</string>
     <string name="content_settings_related_card_full_width_desc">大きなサムネイルとその下にタイトル</string>
-    <string name="content_settings_video_title_lines_title">ビデオのタイトル行</string>
-    <string name="content_settings_video_title_lines_subtitle">プレーヤーでビデオ タイトルを何行表示するか</string>
+    <string name="content_settings_video_title_lines_title">動画のタイトル行</string>
+    <string name="content_settings_video_title_lines_subtitle">プレーヤーで動画タイトルを何行表示するか</string>
     <string name="content_settings_title_lines_1">1行</string>
     <string name="content_settings_title_lines_2">2行</string>
     <string name="content_settings_title_lines_3">3行</string>
     <string name="content_settings_title_lines_unlimited">制限なし</string>
-    <string name="content_settings_video_card_actions_title">ビデオカードの好き嫌いボタン</string>
-    <string name="content_settings_video_card_actions_subtitle">フィードを調整するためのカード上の「いいね」ボタンと「嫌い」ボタン</string>
-    <string name="content_settings_video_card_mark_watched_title">ビデオカードを「視聴済み」としてマークするボタン</string>
-    <string name="content_settings_video_card_mark_watched_subtitle">カード上の目のボタンでビデオを視聴済みとしてマークします</string>
+    <string name="content_settings_video_card_actions_title">動画カード上の好き嫌いボタン</string>
+    <string name="content_settings_video_card_actions_subtitle">フィードを調整するためのカード上の「高評価」ボタンと「低評価」ボタン</string>
+    <string name="content_settings_video_card_mark_watched_title">動画カード上の「視聴済みとしてマーク」ボタン</string>
+    <string name="content_settings_video_card_mark_watched_subtitle">カード上の目のボタンで動画を視聴済みとしてマークします</string>
     <string name="content_settings_video_card_progress_title">時計の進行状況を表示する</string>
     <string name="content_settings_video_card_progress_subtitle">サムネイル上にどれだけ視聴したかを示すバーが表示されます</string>
     <string name="content_settings_home_subscriptions_title">ホームでの登録チャンネル</string>
@@ -1211,7 +1169,7 @@
     <string name="content_settings_header_shorts">Shorts</string>
     <string name="content_settings_shorts_content_title">Shortsを表示</string>
     <string name="content_settings_shorts_content_subtitle">Shorts をどこにでも隠します。保存されたShortsと履歴は保持されます。</string>
-    <string name="content_settings_channel_shorts_tab_title">チャンネルの Shorts タブ</string>
+    <string name="content_settings_channel_shorts_tab_title">チャンネルの ショート タブ</string>
     <string name="content_settings_channel_shorts_tab_subtitle">Shorts が非表示になっている間、チャンネルの Shorts タブを維持する</string>
     <string name="content_settings_hide_watched_shorts_title">Shorts を非表示にしました</string>
     <string name="content_settings_hide_watched_shorts_subtitle">完成した Shorts を棚や Shorts フィードの外に保管してください</string>
@@ -1224,7 +1182,7 @@
     <string name="content_settings_hide_watched_home_subtitle">ホームから視聴した動画を非表示にする</string>
     <string name="content_settings_hide_watched_subscriptions_title">視聴した動画を登録チャンネルから非表示にする</string>
     <string name="content_settings_hide_watched_subscriptions_subtitle">視聴した動画を登録チャンネルから非表示にする</string>
-    <string name="content_settings_hide_unplayable_subscriptions_title">登録チャンネルから再生できないビデオを非表示にする</string>
+    <string name="content_settings_hide_unplayable_subscriptions_title">登録チャンネルから再生できない動画を非表示にする</string>
     <string name="content_settings_hide_unplayable_subscriptions_subtitle">再生できない非公開動画、削除済み動画、制限付き動画を非表示にする</string>
     <string name="content_settings_watched_threshold_title">いつ視聴済みとしてマークするか</string>
     <string name="content_settings_watched_threshold_dialog_body">動画が視聴済みとしてカウントされるまでに、どれだけの動画を視聴する必要があるか。</string>
@@ -1235,22 +1193,22 @@
     <string name="content_settings_navbar_hide_on_scroll_title">スクロール時にナビゲーション バーを非表示にする</string>
     <string name="content_settings_navbar_hide_on_scroll_subtitle">下にスクロールするときにナビゲーション バーを非表示にする</string>
     <string name="content_settings_disable_shorts_player_title">Shorts プレーヤーを無効にする</string>
-    <string name="content_settings_disable_shorts_player_subtitle">通常のビデオプレーヤーで Shorts を再生します</string>
+    <string name="content_settings_disable_shorts_player_subtitle">通常の動画プレーヤーでショート動画を再生します</string>
     <string name="content_settings_shorts_player_prompt_title">Shorts プレーヤーの提案</string>
-    <string name="content_settings_shorts_player_prompt_subtitle">Shorts として 2 分未満のビデオを開く前に質問してください</string>
+    <string name="content_settings_shorts_player_prompt_subtitle">2 分未満の動画を開く際にショート動画として再生するか聞く</string>
     <string name="categories_region_picker_desc">トレンド領域の変更 (現在: %1$s)</string>
     <string name="content_settings_header_nav_tabs">ナビゲーションタブ</string>
     <string name="settings_home_nav_tab_title">「ホーム」タブ</string>
-    <string name="settings_home_nav_tab_subtitle">ナビゲーションバーにホームを表示</string>
+    <string name="settings_home_nav_tab_subtitle">ナビゲーションバーに「ホーム」を表示します</string>
     <string name="content_settings_comments_enabled_subtitle">動画の下にコメントを表示</string>
     <string name="content_settings_comments_preview_title">コメントのプレビュー</string>
     <string name="content_settings_comments_preview_subtitle">コメントカード内に最新のコメントを表示します</string>
-    <string name="content_settings_live_chat_enabled_title">ライブチャット</string>
-    <string name="content_settings_live_chat_enabled_subtitle">ライブ ストリームでチャットを表示する</string>
+    <string name="content_settings_live_chat_enabled_title">ライブのチャット</string>
+    <string name="content_settings_live_chat_enabled_subtitle">ライブ配信とそのリプレイでチャットを表示</string>
     <string name="content_settings_subs_startup_refresh_title">起動時に登録チャンネルを更新する</string>
     <string name="content_settings_subs_startup_refresh_subtitle">アプリを開いたら登録チャンネルフィードを確認</string>
     <string name="content_settings_subs_show_checked_count_title">確認した動画数</string>
-    <string name="content_settings_subs_show_checked_count_subtitle">更新時にチェックされたビデオの数を表示します</string>
+    <string name="content_settings_subs_show_checked_count_subtitle">更新時にチェックされた動画の数を表示します</string>
     <string name="content_settings_subs_show_videos_title">登録チャンネルの動画</string>
     <string name="content_settings_subs_show_videos_subtitle">登録チャンネルフィードに通常の動画を表示します</string>
     <string name="content_settings_subs_show_shorts_title">登録チャンネルのショート</string>
@@ -1263,10 +1221,10 @@
     <string name="content_settings_nav_order_subtitle">ドラッグして並べ替えます。 OpenTube が開くタブを選択します。</string>
     <string name="settings_subs_shorts_shelf_title">登録チャンネルショートの棚</string>
     <string name="settings_subs_shorts_shelf_subtitle">登録チャンネルフィードにショート動画シェルフを表示</string>
-    <string name="settings_home_shorts_shelf_title">ホーム画面ショーツ棚</string>
-    <string name="settings_home_shorts_shelf_subtitle">ホーム画面に水平のショーツ棚を表示します。</string>
-    <string name="settings_shorts_nav_tab_title">ナビゲーションの Shorts タブ</string>
-    <string name="settings_shorts_nav_tab_subtitle">下部のナビゲーション バーに Shorts タブを表示します。</string>
+    <string name="settings_home_shorts_shelf_title">ホーム画面ショート動画棚</string>
+    <string name="settings_home_shorts_shelf_subtitle">ホーム画面に水平のショート動画の棚を表示します。</string>
+    <string name="settings_shorts_nav_tab_title">ナビゲーションの「ショート」タブ</string>
+    <string name="settings_shorts_nav_tab_subtitle">下部のナビゲーション バーに「ショート」タブを表示します。</string>
     <string name="settings_music_nav_tab_title">ナビゲーションの「音楽」タブ</string>
     <string name="settings_music_nav_tab_subtitle">下部のナビゲーションバーに「ミュージック」タブを表示します。</string>
     <string name="settings_search_nav_tab_title">ナビゲーションの「検索」タブ</string>
@@ -1293,12 +1251,12 @@
     <string name="category_fashion">ファッション</string>
     <string name="categories_chart_source">YouTube Music チャート</string>
     <string name="categories_rate_limited">現在、YouTube はリクエストを制限しています。数分後にもう一度試してください。</string>
-    <string name="categories_shelf_see_all">全て見る</string>
+    <string name="categories_shelf_see_all">すべて見る</string>
     <string name="categories_shelf_back">すべての棚に戻る</string>
     <string name="settings_continue_watching_title">棚を見続ける</string>
-    <string name="settings_continue_watching_subtitle">ホーム画面に進行中のビデオの棚を表示します。</string>
+    <string name="settings_continue_watching_subtitle">ホーム画面に進行中の動画の棚を表示します。</string>
     <string name="player_settings_mini_player_continue_watching_title">ミニプレーヤーの視聴を続ける</string>
-    <string name="player_settings_mini_player_continue_watching_subtitle">最後に視聴したビデオを自動的にポップアップ表示します</string>
+    <string name="player_settings_mini_player_continue_watching_subtitle">最後に視聴した動画を自動的にポップアップ表示します</string>
     <string name="player_settings_title">プレーヤーの設定</string>
     <string name="proxy_settings_title">プロキシ設定</string>
     <string name="proxy_settings_description">リモート トラフィックを HTTP または SOCKS5 プロキシ経由でルーティングします。キャストとローカル デバイスは直接的なままです。</string>
@@ -1335,30 +1293,21 @@
     <string name="player_settings_shorts_playback_mode_loop">ループ（繰り返し電流ショート）</string>
     <string name="player_settings_shorts_playback_mode_auto_next">自動再生 (次のショート動画に進みます)</string>
     <string name="player_settings_shorts_playback_mode_auto_interval">カスタム時間の後に自動スクロール</string>
-    <plurals name="player_settings_shorts_playback_mode_auto_interval_summary">
-        <item quantity="other">%1$d 秒ごとに自動スクロールします</item>
-    </plurals>
     <string name="player_settings_shorts_playback_mode_dialog_title">Shorts 再生モード</string>
     <string name="player_settings_shorts_playback_mode_dialog_body">ショートが終了するとどうなるか:</string>
-    <plurals name="player_settings_shorts_auto_scroll_seconds_template">
-        <item quantity="other">%1$d 秒</item>
-    </plurals>
-    <string name="player_settings_start_paused">ビデオを一時停止して開始</string>
-    <string name="player_settings_start_paused_subtitle">再生を押すまでビデオを再生せずに開きます</string>
+    <string name="player_settings_start_paused">動画を一時停止した状態で開始</string>
+    <string name="player_settings_start_paused_subtitle">動画を再生せずに開き、あなたがボタンを押すまでは再生されません</string>
     <string name="player_settings_open_fullscreen">動画を全画面で開く</string>
-    <string name="player_settings_open_fullscreen_subtitle">開いたビデオは全画面で始まります</string>
+    <string name="player_settings_open_fullscreen_subtitle">開いた動画は全画面で始まります</string>
     <string name="player_settings_tilt_fullscreen">傾けて全画面表示</string>
     <string name="player_settings_tilt_fullscreen_subtitle">回転がロックされている場合でも、横に回転すると全画面表示になります</string>
     <string name="player_settings_autoplay">関連動画の自動再生</string>
-    <string name="player_settings_autoplay_subtitle">キューに何もないときに提案されたビデオを再生する</string>
-    <string name="player_settings_queue_autoplay">キューに入れられたビデオを自動再生する</string>
+    <string name="player_settings_autoplay_subtitle">キューに何もないときにおすすめの動画を再生する</string>
+    <string name="player_settings_queue_autoplay">キューの動画を自動再生</string>
     <string name="player_settings_queue_autoplay_subtitle">再生リスト内の次の動画を再生するか、後で見る</string>
     <string name="player_settings_autoplay_countdown_title">自動再生の遅延</string>
     <string name="player_settings_autoplay_countdown_none">なし（すぐに切り替えます）</string>
-    <plurals name="player_settings_autoplay_countdown_seconds_template">
-        <item quantity="other">%1$d 秒</item>
-    </plurals>
-    <string name="player_settings_autoplay_countdown_dialog_body">次のビデオが始まる前にカウントダウンします。実行中に再生、キャンセル、スキップを行うことができます。</string>
+    <string name="player_settings_autoplay_countdown_dialog_body">次の動画が始まる前にカウントダウンします。その間に再生、キャンセル、スキップを行うことができます。</string>
     <string name="autoplay_countdown_up_next">次へ</string>
     <string name="autoplay_countdown_next_video">次の動画</string>
     <string name="autoplay_countdown_cancel">キャンセル</string>
@@ -1367,12 +1316,12 @@
     <string name="player_settings_skip_silence">沈黙をスキップ</string>
     <string name="player_settings_skip_silence_subtitle">音声のない部分をスキップする</string>
     <string name="player_settings_remember_speed">再生速度を記憶する</string>
-    <string name="player_settings_remember_speed_subtitle">最後に使用した再生速度をビデオに適用する</string>
+    <string name="player_settings_remember_speed_subtitle">最後に使用した再生速度を動画に適用する</string>
     <string name="player_settings_rytd_subtitle">Return YouTube Dislike からの推定の低評価数を表示します</string>
     <string name="player_settings_custom_speeds_title">カスタム再生速度</string>
     <string name="player_settings_custom_speeds_subtitle">プレーヤーに独自の速度プリセットを設定する</string>
     <string name="player_settings_custom_speeds_header">速度プリセット</string>
-    <string name="player_settings_custom_speeds_add_hint">例えば1.35</string>
+    <string name="player_settings_custom_speeds_add_hint">例: 1.35</string>
     <string name="player_settings_custom_speeds_input_error">0.1 ～ 10.0 の有効な速度を入力してください</string>
     <string name="player_settings_custom_speeds_empty">プリセットは追加されていません。以下に 1 つ追加します。</string>
     <string name="player_settings_custom_speeds_add">プリセットの追加</string>
@@ -1383,22 +1332,22 @@
     <string name="speed_slider_increase">速度を上げる</string>
     <string name="speed_slider_reset">1×にリセット</string>
     <string name="speed_slider_apply">適用</string>
-    <string name="player_settings_normalize_volume">音量を正規化する</string>
-    <string name="player_settings_normalize_volume_summary">うるさいビデオを YouTube のレベルまで下げる</string>
+    <string name="player_settings_normalize_volume">音量を正規化</string>
+    <string name="player_settings_normalize_volume_summary">音量の大きい動画をyoutube.comのような大きさにします</string>
     <string name="player_settings_display">画面</string>
-    <string name="player_settings_ambient_mode_subtitle">ビデオの周囲の色の柔らかい輝き</string>
-    <string name="player_settings_sponsorblock_video">このビデオの SponsorBlock</string>
+    <string name="player_settings_ambient_mode_subtitle">動画の色で周囲の黒い余白を埋めます</string>
+    <string name="player_settings_sponsorblock_video">この動画の SponsorBlock</string>
     <string name="player_settings_sponsorblock">SponsorBlock</string>
     <string name="player_settings_sponsorblock_subtitle">スポンサー付きセグメントをスキップする</string>
     <string name="player_settings_dearrow">DeArrow</string>
     <string name="player_settings_dearrow_subtitle">クリックベイトのタイトルとサムネイルをコミュニティのものと交換する</string>
     <string name="dearrow_badge">DeArrow</string>
     <string name="dearrow_badge_toggle">DeArrow バッジを表示</string>
-    <string name="dearrow_random_frame">ビデオフレームを使用する</string>
-    <string name="dearrow_random_frame_subtitle">何も送信されていない場合は、ビデオのフレームを表示します</string>
+    <string name="dearrow_random_frame">動画フレームを使用する</string>
+    <string name="dearrow_random_frame_subtitle">何も送信されていない場合は、動画のフレームを表示します</string>
     <string name="dearrow_badge_toggle_subtitle">DeArrowで修正されたサムネイルにバッジを表示する</string>
-    <string name="global_loop">グローバルビデオループ</string>
-    <string name="global_loop_subtitle">デフォルトですべてのビデオをループする</string>
+    <string name="global_loop">全体動画ループ</string>
+    <string name="global_loop_subtitle">デフォルトですべての動画をループする</string>
     <string name="sb_settings_title">SponsorBlock、DeArrow、RYD</string>
     <string name="sb_settings_subtitle">セグメントアクション、DeArrowコントロール、および低評価カウント設定</string>
     <string name="sb_settings_general_header">一般</string>
@@ -1413,14 +1362,14 @@
     <string name="sb_user_id_hint">ユーザーID (UUID)</string>
     <string name="sb_color_picker_title">セグメントのハイライト色</string>
     <string name="sb_color_reset">デフォルトにリセットする</string>
-    <string name="sb_category_sponsor">スポンサー</string>
-    <string name="sb_category_intro">イントロ/インターミッション</string>
-    <string name="sb_category_outro">アウトロ/エンドカード</string>
-    <string name="sb_category_selfpromo">自己PR</string>
-    <string name="sb_category_interaction">インタラクションリマインダー</string>
-    <string name="sb_category_music_offtopic">非音楽セグメント</string>
-    <string name="sb_category_filler">フィラー/タンジェント</string>
-    <string name="sb_category_preview">プレビュー / ハイライト</string>
+    <string name="sb_category_sponsor">スポンサー (広告)</string>
+    <string name="sb_category_intro">オープニング (イントロ) / インターミッション</string>
+    <string name="sb_category_outro">終了画面 / クレジット</string>
+    <string name="sb_category_selfpromo">自己宣伝</string>
+    <string name="sb_category_interaction">視聴者への催促 (登録)</string>
+    <string name="sb_category_music_offtopic">楽曲以外の区間</string>
+    <string name="sb_category_filler">余談 / 脱線</string>
+    <string name="sb_category_preview">プレビュー / 総集編</string>
     <string name="sb_category_exclusive_access">排他的アクセス</string>
     <string name="sb_action_skip">スキップ</string>
     <string name="sb_action_mute">ミュート</string>
@@ -1451,7 +1400,7 @@
     <string name="player_settings_audio_language_dialog_title">音声言語</string>
     <string name="player_settings_audio_language_dialog_body">好みの音声言語。オリジナルが入手できない場合には、オリジナルが使用されます。</string>
     <string name="player_settings_audio_original">オリジナル（ネイティブ）</string>
-    <string name="player_settings_audio_original_desc">ビデオのネイティブオーディオトラックを使用します</string>
+    <string name="player_settings_audio_original_desc">動画のネイティブオーディオトラックを使用します</string>
     <string name="player_settings_subtitle_language">優先される字幕言語</string>
     <string name="player_settings_subtitle_language_dialog_title">字幕言語</string>
     <string name="player_settings_subtitle_language_dialog_body">利用可能な場合、キャプションはこの言語で開きます。それ以外の場合、OpenTube は既存のトラックを変換します。</string>
@@ -1465,15 +1414,12 @@
     <string name="player_settings_video_codec_auto_desc">アプリに選択させます (H.264 を優先します)</string>
     <string name="player_settings_video_codec_fallback">フォールバック コーデック</string>
     <string name="player_settings_video_codec_fallback_auto">自動</string>
-    <string name="player_settings_video_codec_fallback_dialog_body">ビデオが希望のコーデックで利用できない場合に使用されます。通常、自動では H.264 が選択されます。</string>
+    <string name="player_settings_video_codec_fallback_dialog_body">動画が希望のコーデックで利用できない場合に使用されます。通常、自動では H.264 が選択されます。</string>
     <string name="player_settings_video_codec_fallback_auto_desc">アプリに選択させます (H.264 を優先します)</string>
     <string name="player_settings_header_gestures">ジェスチャー</string>
     <string name="player_settings_double_tap_seek">ダブルタップのシーク時間</string>
-    <plurals name="player_settings_double_tap_seek_subtitle">
-        <item quantity="other">片側ダブルタップあたり %1$d 秒</item>
-    </plurals>
     <string name="player_settings_double_tap_seek_dialog_title">ダブルタップのシーク時間</string>
-    <string name="player_settings_double_tap_seek_dialog_body">どちらかの側をダブルタップするとどのくらいの距離までジャンプしますか。</string>
+    <string name="player_settings_double_tap_seek_dialog_body">左右どちらかをダブルタップするとどのくらいの時間ジャンプするか。</string>
     <string name="player_settings_double_tap_seek_off">オフ</string>
     <string name="player_settings_seek_zone_width">シークゾーン幅</string>
     <string name="player_settings_seek_zone_width_dialog_body">ダブルタップで各辺のどのくらいの範囲を探索するか。</string>
@@ -1499,19 +1445,19 @@
     <string name="video_quality_cellular_header">細胞の質</string>
     <string name="music_quality_header">音楽のオーディオ品質</string>
     <string name="music_quality_auto">自動</string>
-    <string name="music_quality_high">高い</string>
-    <string name="music_quality_medium">中くらい</string>
-    <string name="music_quality_low">低い</string>
+    <string name="music_quality_high">高音質</string>
+    <string name="music_quality_medium">標準</string>
+    <string name="music_quality_low">低音質</string>
     <string name="quality_144p">144p</string>
     <string name="quality_240p">240p</string>
     <string name="quality_360p">360p</string>
     <string name="quality_480p">480p</string>
     <string name="quality_720p_hd">720p HD</string>
-    <string name="quality_1080p_full_hd">1080pフルHD</string>
+    <string name="quality_1080p_full_hd">1080p フルHD</string>
     <string name="quality_1440p_qhd">1440p QHD</string>
     <string name="quality_2160p_4k">2160p 4K</string>
     <string name="buffer_settings_title">バッファ設定</string>
-    <string name="buffer_settings_desc">接続に合わせてビデオ バッファリングを調整します。</string>
+    <string name="buffer_settings_desc">接続に合わせて動画のバッファリングを調整します。</string>
     <string name="buffer_settings_header_profile">パフォーマンスプロファイル</string>
     <string name="buffer_settings_header_custom">手動構成</string>
     <string name="buffer_profile_stable">安定（デフォルト）</string>
@@ -1551,7 +1497,7 @@
     <string name="cache_used_automatic">%1$s、サイズは自動的に調整されます</string>
     <string name="cache_other_summary">歌詞とネットワーク、%1$s</string>
     <string name="cache_measuring">測定中…</string>
-    <string name="cache_videos_size_title">ビデオキャッシュのサイズ</string>
+    <string name="cache_videos_size_title">動画のキャッシュサイズ</string>
     <string name="cache_songs_size_title">ソングのキャッシュサイズ</string>
     <string name="cache_artwork_size_title">アートワークのキャッシュサイズ</string>
     <string name="cache_size_applies_on_restart">次回 OpenTube が開始されるときに適用されます。</string>
@@ -1574,9 +1520,6 @@
     <string name="content_preferences_subtitle">表示されるものをカスタマイズする</string>
     <string name="interests_tab">興味がある</string>
     <string name="blocked_tab">ブロック</string>
-    <plurals name="topics_count_template">
-        <item quantity="other">%1$d 件のトピック</item>
-    </plurals>
     <string name="your_interests_title">あなたの興味</string>
     <string name="your_interests_desc">トピックを選択しておすすめをカスタマイズしましょう。</string>
     <string name="currently_following">現在フォロー中</string>
@@ -1585,16 +1528,13 @@
     <string name="browse_by_category">カテゴリ別に閲覧する</string>
     <string name="hidden_content_title">隠しコンテンツ</string>
     <string name="hidden_content_desc">これらのトピックに関する動画はおすすめされなくなります。動画から「興味なし」をタップすることもできます。</string>
-    <string name="block_topic_title">トピックをブロックする</string>
+    <string name="block_topic_title">トピックをブロック</string>
     <string name="enter_keywords_to_hide">非表示にするキーワードを入力してください</string>
-    <string name="block_topic_placeholder">例: メイク、フォートナイト、ASMR</string>
+    <string name="block_topic_placeholder">例: メイク、Fortnite、ASMR</string>
     <string name="desc_add_topic">トピックを追加</string>
     <string name="quick_add">クイック追加</string>
     <string name="common_topics_to_block">ブロックする一般的なトピック</string>
     <string name="currently_blocked">現在ブロックされています</string>
-    <plurals name="topics_blocked_count_plural">
-        <item quantity="other">%1$d 件のトピック</item>
-    </plurals>
     <string name="desc_remove_topic">%1$s を削除します</string>
     <string name="desc_unblock_topic">%1$s のブロックを解除する</string>
     <plurals name="selected_count_template">
@@ -1639,15 +1579,12 @@
     <string name="confirm">確認する</string>
     <string name="sleep_timer">スリープタイマー</string>
     <string name="sleep_timer_duration">長さ</string>
-    <plurals name="sleep_timer_minutes">
-        <item quantity="other">%1$d 分</item>
-    </plurals>
     <string name="sleep_timer_min_label">5分</string>
     <string name="sleep_timer_max_label">120分</string>
     <string name="sleep_timer_custom_label">カスタム時間</string>
     <string name="sleep_timer_unit">分</string>
     <string name="sleep_timer_input_error">1 ～ 1440 の値を入力してください</string>
-    <string name="sleep_timer_end_of_song">曲/ビデオの終わり</string>
+    <string name="sleep_timer_end_of_song">曲/動画の終わり</string>
     <string name="sleep_timer_start">始める</string>
     <string name="sleep_timer_stops_in">立ち寄ります</string>
     <string name="sleep_timer_end_of_media">現在の曲の終わり</string>
@@ -1663,14 +1600,11 @@
     <string name="search_suggestions_title">検索候補</string>
     <string name="show_suggestions_subtitle">入力中に候補を表示する</string>
     <string name="max_history_size_title">最大履歴サイズ</string>
-    <plurals name="currently_searches_template">
-        <item quantity="other">現在: %1$d 件の検索</item>
-    </plurals>
     <string name="auto_delete_history_title">履歴の自動削除</string>
     <plurals name="delete_after_days_template">
         <item quantity="other">%1$d 日後に削除</item>
     </plurals>
-    <string name="never_delete_automatically">自動的に削除しないでください</string>
+    <string name="never_delete_automatically">自動的に削除しない</string>
     <string name="retention_period_title">保存期間</string>
     <plurals name="delete_older_than_template">
         <item quantity="other">%1$d 日より古い検索を削除します</item>
@@ -1680,9 +1614,6 @@
     <string name="clear_history_dialog_title">検索履歴を消去しますか?</string>
     <string name="clear_history_dialog_text">すべての検索履歴を完全に削除します。</string>
     <string name="choose_history_size">保持する検索の数を選択します。</string>
-    <plurals name="searches_count_template">
-        <item quantity="other">%1$d 件の検索</item>
-    </plurals>
     <string name="delete_searches_older_than">以下より古い検索を削除します:</string>
     <string name="period_one_week">1週間</string>
     <string name="period_one_month">1ヶ月</string>
@@ -1720,7 +1651,7 @@
     <string name="import_label_newpipe_subscriptions">NewPipeの登録チャンネル</string>
     <string name="import_label_youtube_subscriptions">YouTubeの登録チャンネル</string>
     <string name="import_label_youtube_watch_history">YouTube の視聴履歴</string>
-    <string name="import_label_youtube_likes">YouTubeの「いいね！」</string>
+    <string name="import_label_youtube_likes">YouTubeの高評価</string>
     <string name="import_label_freetube_watch_history">FreeTube の視聴履歴</string>
     <string name="import_label_newpipe_watch_history">NewPipe の視聴履歴</string>
     <string name="import_label_libretube_subscriptions">LibreTubeの登録チャンネル</string>
@@ -1738,17 +1669,14 @@
     <string name="import_yt_data_section_subtitle">YouTube テイクアウトから追加データをインポート</string>
     <string name="import_yt_watch_history">視聴履歴をインポートする</string>
     <string name="import_yt_watch_history_desc">YouTube Takeout (watch-history.html) から視聴履歴をインポートします。</string>
-    <string name="import_yt_likes">「いいね」をインポートする</string>
+    <string name="import_yt_likes">高評価をインポートする</string>
     <string name="import_yt_likes_desc">Google Takeout のマイ アクティビティ エクスポート (JSON) から「高く評価された」動画をインポートします。</string>
-    <string name="import_takeout_part_likes">%1$d 件のいいね！</string>
+    <string name="import_takeout_part_likes">%1$d 件の高評価</string>
     <string name="import_takeout_step_history">視聴履歴</string>
     <string name="import_takeout_step_subscriptions">登録チャンネル</string>
-    <string name="import_takeout_step_activity">「いいね！」と検索</string>
+    <string name="import_takeout_step_activity">高評価と検索</string>
     <plurals name="import_takeout_part_subscriptions">
         <item quantity="other">%d 件の登録チャンネル</item>
-    </plurals>
-    <plurals name="import_takeout_part_history">
-        <item quantity="other">%d 件の履歴エントリ</item>
     </plurals>
     <plurals name="import_takeout_part_playlists">
         <item quantity="other">%1$d 個の再生リスト (%2$d 本の動画)</item>
@@ -1756,13 +1684,7 @@
     <plurals name="import_takeout_part_music_playlists">
         <item quantity="other">音楽 内の %d 個の再生リスト</item>
     </plurals>
-    <plurals name="import_takeout_part_music_library">
-        <item quantity="other">%d YouTube Music ライブラリ曲</item>
-    </plurals>
     <string name="import_takeout_music_library_name">YouTube Music ライブラリ</string>
-    <plurals name="import_takeout_part_searches">
-        <item quantity="other">%d 件の検索</item>
-    </plurals>
     <string name="import_yt_playlist">YouTube 再生リストをインポート</string>
     <string name="import_yt_playlist_desc">YouTube Takeout CSV (Playlist-&lt;name&gt;.csv) から再生リストをインポートします。</string>
     <string name="import_yt_watch_later">インポートして後で見る</string>
@@ -1771,17 +1693,17 @@
     <string name="import_yt_music_playlist_desc">YouTube Music Takeout CSV から音楽再生リストをインポートします。音楽再生リストの下に表示されます。</string>
     <string name="import_yt_history_failed_template">視聴履歴のインポートに失敗しました: %1$s</string>
     <plurals name="import_yt_playlist_success_template">
-        <item quantity="other">%2$d 本のビデオを含む再生リスト「%1$s」をインポートしました</item>
+        <item quantity="other">%2$d 本の動画を含む再生リスト「%1$s」をインポートしました</item>
     </plurals>
     <string name="import_yt_playlist_failed_template">再生リストのインポートに失敗しました: %1$s</string>
     <string name="import_yt_history_empty_error">このファイルには視聴履歴エントリが見つかりません。それが YouTube Takeout watch-history.html ファイルであることを確認してください。</string>
-    <string name="import_yt_playlist_empty_error">この CSV にはビデオが見つかりませんでした。 YouTube Takeout の再生リスト CSV ファイルであることを確認してください。</string>
+    <string name="import_yt_playlist_empty_error">この CSV には動画が見つかりませんでした。 YouTube Takeout の再生リスト CSV ファイルであることを確認してください。</string>
     <string name="download_settings_title">ダウンロード設定</string>
     <string name="permissions_header">権限</string>
     <string name="files_access_title">ファイルアクセス</string>
     <string name="files_access_granted_subtitle">許可された</string>
     <string name="files_access_denied_subtitle">タップして許可すると、すべてのダウンロードがリストに表示されます</string>
-    <string name="media_access_title">写真とビデオへのアクセス</string>
+    <string name="media_access_title">写真と動画へのアクセス</string>
     <string name="media_access_granted_subtitle">付与された</string>
     <string name="media_access_denied_subtitle">タップして許可します</string>
     <string name="audio_access_title">音楽とオーディオへのアクセス</string>
@@ -1792,13 +1714,13 @@
     <string name="free_space_template">%1$sの空き</string>
     <string name="total_space_template">合計: %1$s</string>
     <string name="location_label">位置</string>
-    <string name="video_download_location_label">ビデオのダウンロード場所</string>
+    <string name="video_download_location_label">動画のダウンロード場所</string>
     <string name="music_download_location_label">音楽のダウンロード場所</string>
     <string name="internal_app_storage_label">内部アプリストレージ</string>
     <string name="preferences_header">設定</string>
-    <string name="default_video_quality_label">デフォルトのビデオ品質</string>
+    <string name="default_video_quality_label">デフォルトの動画の品質</string>
     <string name="default_download_codec_label">デフォルトのダウンロード コーデック</string>
-    <string name="default_download_codec_auto_subtitle">最後に選択したコーデックまたは現在のビデオのコーデックを使用します</string>
+    <string name="default_download_codec_auto_subtitle">最後に選択したコーデックまたは現在の動画のコーデックを使用します</string>
     <string name="download_over_wifi_only">Wi-Fi経由でのみダウンロード</string>
     <string name="reduce_data_usage_subtitle">データ使用量を削減する</string>
     <string name="performance_header">パフォーマンス</string>
@@ -1807,9 +1729,6 @@
     <string name="concurrent_threads_title">ファイルごとの接続数</string>
     <string name="concurrent_downloads_title">一度にダウンロード</string>
     <string name="concurrent_downloads_summary">同時にダウンロードできるファイルの数</string>
-    <plurals name="threads_per_download_template">
-        <item quantity="other">ダウンロードごとに %1$d スレッド</item>
-    </plurals>
     <string name="performance_optimization_note">一度に多くの場合は高速になりますが、バッテリーと熱の消費量が多くなります。</string>
     <string name="location_dialog_subtitle">ダウンロードしたファイルをデバイスに保存する場所を選択します。</string>
     <string name="location_preset_header">プリセットの場所</string>
@@ -1822,7 +1741,7 @@
     <string name="location_custom_saf_desc">システム ファイル ピッカーを使用して任意のフォルダーを選択します</string>
     <string name="download_location_not_writable">そこでは保存できません。 %1$s の使用</string>
     <string name="location_custom_manual_label">パスを手動で入力してください</string>
-    <string name="location_custom_manual_desc">絶対パスを入力します。例: /storage/emulated/0/MyFolder</string>
+    <string name="location_custom_manual_desc">絶対パスを入力 例: /storage/emulated/0/MyFolder</string>
     <string name="location_manual_dialog_title">カスタムダウンロードパス</string>
     <string name="location_manual_hint">/ストレージ/エミュレート/0/…</string>
     <string name="location_manual_confirm">保存</string>
@@ -1845,7 +1764,7 @@
     <string name="donation_prompt_methods">Open Collective · Patreon · Bitcoin · Ethereum · Solana · USDT · Monero</string>
     <string name="donation_prompt_support">サポート開発</string>
     <string name="donation_prompt_later">たぶん後で</string>
-    <string name="donation_prompt_never">二度と表示しないでください</string>
+    <string name="donation_prompt_never">二度と表示しない</string>
     <string name="about_creator">クリエイター</string>
     <string name="about_creator_name">Masthan Valli</string>
     <string name="about_website">ウェブサイト</string>
@@ -1896,16 +1815,13 @@
     <string name="delete_playlist_action">再生リストを削除する</string>
     <string name="remove_from_playlist_action">再生リストから削除</string>
     <string name="playlist_empty_title">この再生リストには動画がありません</string>
-    <string name="playlist_empty_desc">再生リストを構築するには、\nビデオプレーヤーから動画を追加します</string>
+    <string name="playlist_empty_desc">再生リストを構築するには、\n動画プレーヤーから動画を追加します</string>
     <string name="playlist_downloading_template">ダウンロード中: %1$s</string>
     <string name="playlist_downloads_queued">キューに登録された %1$d/%2$d ダウンロード</string>
     <string name="playlist_download_queue_empty">この再生リストからのダウンロードをキューに入れることができませんでした</string>
     <string name="delete_playlist_dialog_title">再生リストを削除しますか？</string>
-    <string name="delete_playlist_dialog_text">これにより、「%1$s」とそのすべてのビデオが完全に削除されます。</string>
+    <string name="delete_playlist_dialog_text">これにより、「%1$s」とそのすべての動画が完全に削除されます。</string>
     <string name="playlist_sort_options">再生リストの並べ替えオプション</string>
-    <plurals name="remove_selected_videos_title">
-        <item quantity="other">%1$d 個の動画を削除しますか?</item>
-    </plurals>
     <string name="remove_selected_playlist_text">それらはこの再生リストから削除されます。</string>
     <string name="remove_selected_watch_later_text">これらは後で Watch から削除されます。</string>
     <string name="welcome_to_flow">OpenTube へようこそ</string>
@@ -1914,9 +1830,6 @@
     <string name="onboarding_channels_subtitle">すでにフォローしているチャンネルを検索し、ワンタップで登録します。</string>
     <string name="onboarding_channels_empty_prompt">チャンネル名を入力して検索します</string>
     <string name="onboarding_channels_no_results">「%1$s」のチャンネルが見つかりませんでした</string>
-    <plurals name="onboarding_channels_added_count">
-        <item quantity="other">%1$d チャンネルが追加されました</item>
-    </plurals>
     <string name="onboarding_channels_results_header">チャンネル</string>
     <string name="onboarding_import_subtitle_profile">他のアプリから登録チャンネルや履歴を %1$s に取り込みます。すべてはオプションです。</string>
     <string name="onboarding_import_master_profile">バックアップ内のすべてのプロファイルを復元します</string>
@@ -1924,9 +1837,6 @@
     <string name="auto_backup_type_all_profiles">複数のプロファイルの場合、自動バックアップはマスター バックアップとなるため、すべてのプロファイルが含まれます</string>
     <string name="master_restore_confirm">復元する</string>
     <string name="master_restore_old_into">このバックアップはプロファイルの前のものであるため、1 つのプロファイルが保持されます。 %1$s に復元されます。</string>
-    <plurals name="master_restore_waiting">
-        <item quantity="other">マスターバックアップが復元されました。 %1$s は、次回開くときに復元されます。</item>
-    </plurals>
     <string name="master_restore_too_many">このバックアップにより、%1$d を超えるプロファイルが作成されます。プロファイルを削除してから、再試行してください。</string>
     <string name="onboarding_backup_restore_section">バックアップと復元</string>
     <string name="onboarding_topic_selected">選択済み</string>
@@ -1936,9 +1846,6 @@
     <string name="onboarding_step_channels">チャンネル</string>
     <string name="onboarding_step_import">インポート</string>
     <string name="onboarding_import_done">インポートされました</string>
-    <plurals name="onboarding_import_count">
-        <item quantity="other">%d 件のインポート</item>
-    </plurals>
     <string name="onboarding_imported_count">インポート済み %1$d %2$s</string>
     <string name="onboarding_imported">%1$s がインポートされました</string>
     <string name="onboarding_btn_finish">仕上げる</string>
@@ -1952,14 +1859,8 @@
     <string name="onboarding_welcome_subtitle">好きなものに関するビデオや音楽。セットアップには 1 分かかります。</string>
     <string name="onboarding_alerts_allow_summary">Android が一度尋ねます</string>
     <string name="onboarding_alerts_background_summary">アラートを時間どおりに受信できるようにする</string>
-    <plurals name="onboarding_ready_interests">
-        <item quantity="other">%d 件の関心事</item>
-    </plurals>
     <plurals name="onboarding_ready_channels">
         <item quantity="other">%d チャンネル</item>
-    </plurals>
-    <plurals name="onboarding_ready_imports">
-        <item quantity="other">%d 件のインポート</item>
     </plurals>
     <string name="cd_collapse_category">崩壊</string>
     <string name="cd_expand_category">拡大する</string>
@@ -2015,7 +1916,7 @@
     <string name="erase_everything">すべて消去</string>
     <string name="stats_interactions">インタラクション</string>
     <string name="stats_topics">トピックス</string>
-    <string name="empty_bubble_cloud_message">いくつかのビデオを見て、興味のある星雲を追加してください。</string>
+    <string name="empty_bubble_cloud_message">いくつかの動画を見て、興味のある星雲を彩りましょう！</string>
     <string name="export_profile_data">プロファイルデータのエクスポート</string>
     <string name="flow_neural_profile_export_subject">OpenTube ニューラル プロファイルのエクスポート</string>
     <string name="screen_title_music_library">音楽ライブラリ</string>
@@ -2058,7 +1959,7 @@
     <string name="action_cancel">キャンセル</string>
     <string name="title_add_to_playlist">再生リストに追加</string>
     <string name="action_create_new_playlist">新しい再生リストを作成する</string>
-    <string name="empty_playlists_dialog">再生リストはまだありません。まずは作成してみましょう。</string>
+    <string name="empty_playlists_dialog">再生リストはまだありません。まずは作成してみましょう！</string>
     <string name="action_remove_from_favorites">お気に入りから削除</string>
     <string name="action_add_to_favorites">お気に入りに追加</string>
     <string name="action_listen_now">今すぐ聴く</string>
@@ -2086,19 +1987,19 @@
     <string name="recommendations_header">おすすめ</string>
     <string name="not_interested_desc">しばらくの間、このアーティストの表示を減らします</string>
     <string name="dont_recommend_artist">%1$s はお勧めしません</string>
-    <string name="dont_recommend_artist_desc">このアーティストを二度と提案しないでください</string>
+    <string name="dont_recommend_artist_desc">このアーティストを二度と提案しない</string>
     <string name="feedback_not_interested_applied">%1$s の表示が少なくなります。</string>
     <string name="feedback_artist_blocked">%1$s はおすすめに表示されなくなります</string>
     <string name="music_prefs_section_title">おすすめの音楽</string>
     <string name="music_endless_radio_title">エンドレスラジオ</string>
     <string name="music_endless_radio_desc">キューが終了したら類似の曲を追加する</string>
-    <string name="settings_music_video_switch_title">曲とビデオの切り替え</string>
-    <string name="settings_music_video_switch_summary">プレーヤーで曲とそのミュージック ビデオを切り替える</string>
+    <string name="settings_music_video_switch_title">曲と動画の切り替え</string>
+    <string name="settings_music_video_switch_summary">プレーヤーで曲とそのミュージックビデオを切り替える</string>
     <string name="music_player_mode_song">歌</string>
-    <string name="music_player_mode_video">ビデオ</string>
+    <string name="music_player_mode_video">動画</string>
     <string name="music_video_unavailable">この曲にはミュージックビデオがありません</string>
-    <string name="music_video_failed">ミュージック ビデオを読み込めませんでした</string>
-    <string name="music_watch_video">ビデオを見る</string>
+    <string name="music_video_failed">ミュージックビデオを読み込めませんでした</string>
+    <string name="music_watch_video">動画を見る</string>
     <string name="settings_pause_music_muted_title">ミュート時に音楽を一時停止する</string>
     <string name="settings_pause_music_muted_summary">音量が戻ったら再開</string>
     <string name="settings_music_resume_title">ポッドキャストと長いトラックを再開する</string>
@@ -2110,7 +2011,7 @@
     <string name="playback_background_restricted_subtitle">携帯電話をスワイプすると OpenTube が停止する場合があります。タップして許可します。</string>
     <string name="settings_music_side_swipes_title">速度と音量のスワイプ</string>
     <string name="settings_music_side_swipes_summary">左側にスワイプすると速度が変わり、右側にスワイプすると音量が変わります</string>
-    <string name="music_watch_video_desc">ビデオプレーヤーでミュージックビデオを開きます</string>
+    <string name="music_watch_video_desc">動画プレーヤーでミュージックビデオを開きます</string>
     <string name="player_appearance_animated_artwork_title">アニメーション作品</string>
     <string name="player_appearance_animated_artwork_subtitle">アルバムにモーション アートワークがある場合はそれをループします</string>
     <string name="player_appearance_animated_artwork_wifi_title">Wi-Fi のみでのアニメーションアートワーク</string>
@@ -2119,7 +2020,7 @@
     <string name="music_content_language_follow_app">アプリの言語に従う</string>
     <string name="music_content_language_dialog_title">コンテンツの言語を選択</string>
     <string name="music_content_country_title">コンテンツの国</string>
-    <string name="music_normalize_volume_title">音量を正規化する</string>
+    <string name="music_normalize_volume_title">音量を正規化</string>
     <string name="music_normalize_volume_desc">すべてのトラックを YouTube Music ラウドネス目標に合わせて調整します</string>
     <string name="music_audio_offload_title">オーディオオフロード</string>
     <string name="music_audio_offload_desc">バッテリーを節約します。一部の携帯電話では、オンにすると無音再生が行われます</string>
@@ -2296,9 +2197,6 @@
     <string name="eq_imported">インポートされたプリセット</string>
     <string name="eq_paste_hint">AutoEQ または EqualizerAPO プリセットを貼り付けます</string>
     <string name="eq_imported_badge">インポート済み</string>
-    <plurals name="eq_band_total">
-        <item quantity="other">%d バンド</item>
-    </plurals>
     <string name="eq_settings_section">音</string>
     <string name="eq_settings_summary">プリセット、バンド、AutoEQ インポート</string>
     <string name="eq_settings_keywords">イコライザー、eq、ベースブースト、トレブル、autoeq、プリアンプ、サウンド</string>
@@ -2337,9 +2235,6 @@
     <string name="empty_playlists_subtitle">最初の再生リストを作成してお気に入りのトラックを整理します</string>
     <string name="empty_favorites_title">お気に入りはまだありません</string>
     <string name="empty_favorites_subtitle">トラック上のハートアイコンをタップしてお気に入りに追加します</string>
-    <plurals name="favorites_count_template">
-        <item quantity="other">%1$d 個のお気に入りトラック</item>
-    </plurals>
     <string name="empty_history_title">まだ履歴がありません</string>
     <string name="empty_history_subtitle">ここで音楽を聴き始めて履歴を確認してください</string>
     <string name="empty_downloads_title">まだダウンロードはありません</string>
@@ -2351,7 +2246,7 @@
     <string name="previous_frame">前のフレーム</string>
     <string name="next_frame">次のフレーム</string>
     <string name="previous_video">前の動画</string>
-    <string name="next_video">次のビデオ</string>
+    <string name="next_video">次の動画</string>
     <string name="fullscreen">全画面表示</string>
     <string name="resize_to">サイズ変更: %1$s</string>
     <string name="resize_fit">フィット</string>
@@ -2363,7 +2258,7 @@
     <string name="shorts_no_audio_tracks">利用可能なオーディオトラックがありません</string>
     <string name="shorts_audio_original">オリジナル</string>
     <string name="shorts_audio_dubbed">吹き替え</string>
-    <string name="shorts_quality_settings_title">Shorts ビデオ品質</string>
+    <string name="shorts_quality_settings_title">ショート動画の品質</string>
     <string name="shorts_quality_settings_subtitle">Shorts視聴時の品質</string>
     <string name="shorts_quality_warning">品質が高くなると、より多くのデータが使用されます。</string>
     <string name="shorts_quality_wifi_header">Shorts Wi-Fi の品質</string>
@@ -2374,8 +2269,8 @@
     <string name="add_video_to_queue_desc">動画キューの最後に追加</string>
     <string name="added_to_queue_toast">キューに追加されました</string>
     <string name="play_next_toast">次に再生します</string>
-    <string name="no_active_queue_toast">アクティブなビデオ キューがありません。まずビデオの再生を開始します。</string>
-    <string name="download_video">ビデオをダウンロードする</string>
+    <string name="no_active_queue_toast">アクティブな動画キューがありません。まず動画の再生を開始してください。</string>
+    <string name="download_video">動画をダウンロード</string>
     <string name="select_quality">お好みの品質を選択してください</string>
     <string name="no_download_streams">利用可能なダウンロード ストリームはありません</string>
     <string name="download_audio">オーディオ</string>
@@ -2397,7 +2292,7 @@
     <string name="download_ask_every_time_title">毎回尋ねる</string>
     <string name="download_ask_every_time_summary">オフの場合、ダウンロードではダウンロード品質が使用されます</string>
     <string name="share_download_with_flow">Flowでダウンロード</string>
-    <string name="share_download_not_a_video">共有リンクからダウンロードできるのはビデオのみです</string>
+    <string name="share_download_not_a_video">共有リンクからダウンロードできるのは動画のみです</string>
     <string name="downloads_storage_card_title">ストレージの概要</string>
     <string name="downloads_storage_card_summary">ダウンロードの上部に使用済みスペースと空きスペースを表示します</string>
     <string name="downloads_confirm_delete_title">削除する前に質問してください</string>
@@ -2422,20 +2317,17 @@
     <string name="file_size_mb">%1$s MB</string>
     <string name="file_size_gb">%1$s GB</string>
     <string name="removed_from_history">履歴から削除されました</string>
-    <string name="removed_from_likes">いいねから削除されました</string>
+    <string name="removed_from_likes">高評価した動画から削除されました</string>
     <string name="delete_download_dialog_title">ダウンロードを削除しますか?</string>
     <string name="delete_download_dialog_text">%1$s はこのデバイスから削除されます。</string>
-    <string name="library_empty_body">視聴、いいね、保存、ダウンロードしたビデオや音楽がここに収集されます。</string>
+    <string name="library_empty_body">視聴、高評価、保存、ダウンロードした動画や音楽がここに表示されます。</string>
     <string name="playlist_load_failed">このプレイリストを読み込めませんでした</string>
-    <string name="playlist_unavailable_hidden">利用できない動画は非表示になります</string>
+    <string name="playlist_unavailable_hidden">利用できない動画は非表示になっています</string>
     <string name="library_settings_subtitle">再生、ダウンロード、外観およびデータ</string>
     <string name="content_settings_header_library">ライブラリ</string>
     <string name="content_settings_library_previews_title">ライブラリのプレビュー</string>
     <string name="content_settings_library_previews_subtitle">各ライブラリセクションの下にアイテムの行を表示します</string>
     <string name="remove_incomplete_downloads">不完全なダウンロードを削除する</string>
-    <plurals name="remove_incomplete_downloads_message">
-        <item quantity="other">一時停止、失敗、または部分的なダウンロード %1$d を削除しますか?完了したダウンロードには影響しません。</item>
-    </plurals>
     <string name="audio_track_number_template">%1$s %2$d</string>
     <string name="subtitle_auto_generated_template">%1$s (%2$s)</string>
     <string name="subtitle_translated">翻訳された</string>
@@ -2445,7 +2337,7 @@
     <string name="subtitle_origin_embedded">動画ファイル内</string>
     <string name="subtitle_add_file">字幕ファイルを追加する</string>
     <string name="subtitle_timing">タイミング</string>
-    <string name="subtitle_timing_in_sync">ビデオと同期して</string>
+    <string name="subtitle_timing_in_sync">動画と同期</string>
     <string name="subtitle_timing_later_template">%1$s 秒後</string>
     <string name="subtitle_timing_earlier_template">%1$s 秒前</string>
     <string name="subtitle_timing_step_template">%1$s s</string>
@@ -2501,7 +2393,7 @@
     <string name="import_engine_success">エンジンプロファイルが正常に復元されました</string>
     <string name="import_engine_failed">エンジンプロファイルのインポートに失敗しました</string>
     <string name="master_backup_title">マスターバックアップ</string>
-    <string name="master_backup_subtitle">アプリデータ、ビデオエンジン、音楽エンジンを 1 つのファイルにまとめたもの</string>
+    <string name="master_backup_subtitle">アプリデータ、動画エンジン、音楽エンジンを 1 つのファイルにまとめたもの</string>
     <string name="master_backup_export_success">マスターバックアップが正常に保存されました</string>
     <string name="master_backup_export_failed">マスターバックアップのエクスポートに失敗しました</string>
     <string name="import_master_backup_title">マスターバックアップのインポート</string>
@@ -2530,7 +2422,7 @@
     <string name="play_on_consent_always">常に許可する</string>
     <string name="play_on_consent_once">一度許可する</string>
     <string name="play_on_consent_decline">衰退</string>
-    <string name="play_on_nothing_hint">曲またはビデオを開始し、再生する場所を選択します。</string>
+    <string name="play_on_nothing_hint">曲または動画を開始し、再生する場所を選択します。</string>
     <string name="play_on_status_nearby">%1$s · 同じ Wi-Fi</string>
     <string name="play_on_moving">移動再生中…</string>
     <string name="play_on_move_failed">再生を移動できませんでした</string>
@@ -2592,9 +2484,6 @@
     <string name="linked_sync_now">今すぐ同期する</string>
     <string name="linked_syncing">同期中…</string>
     <string name="linked_syncing_notification">リンクされたデバイスと同期しています…</string>
-    <plurals name="linked_received">
-        <item quantity="other">%2$s から %1$d 件の変更を受信しました</item>
-    </plurals>
     <string name="linked_devices">デバイス</string>
     <string name="linked_device_nearby">%1$s、このネットワーク上で %2$s を同期しました</string>
     <string name="linked_device_synced">%1$s、同期済み %2$s</string>
@@ -2674,7 +2563,7 @@
     <string name="linked_profile_other">他のデバイスで</string>
     <string name="linked_profile_unnamed">名前のないプロファイル</string>
     <string name="linked_profile_start_title">%1$s を同期します</string>
-    <string name="linked_profile_merge_note">同期されたプロファイルに参加すると、その履歴、いいね、再生リストがこのプロファイルに統合されます。</string>
+    <string name="linked_profile_merge_note">同期されたプロファイルに参加すると、その履歴、高評価、再生リストがこのプロファイルに統合されます。</string>
     <string name="linked_profile_new_link">新しい同期プロファイルとして</string>
     <string name="linked_profile_join">%1$s を使用</string>
     <string name="linked_profile_stop_title">%1$s の同期を停止しますか?</string>
@@ -2694,7 +2583,7 @@
     <string name="sync_notification_channel">デバイスの同期</string>
     <string name="sync_collection_playlists">再生リスト</string>
     <string name="sync_collection_watch_history">視聴履歴</string>
-    <string name="sync_collection_likes">いいね！</string>
+    <string name="sync_collection_likes">高評価</string>
     <string name="sync_collection_subscriptions">登録チャンネル</string>
     <string name="sync_collection_subscription_groups">登録チャンネルのグループ</string>
     <string name="sync_collection_subscription_groups_body">チャンネルを分類するフォルダー。</string>
@@ -2784,12 +2673,9 @@
     <string name="sync_receive_option_body">別のデバイスのライブラリをこのライブラリにマージします。</string>
     <string name="sync_select_all">すべて選択</string>
     <string name="sync_select_none">クリア</string>
-    <plurals name="sync_selected_count">
-        <item quantity="other">%2$d 個中 %1$d 個が選択されました</item>
-    </plurals>
     <string name="sync_collection_playlists_body">再生リスト、アルバム、後で見る。</string>
     <string name="sync_collection_watch_history_body">何を見て、どこまで到達したか。</string>
-    <string name="sync_collection_likes_body">ビデオや音楽の好き嫌い。</string>
+    <string name="sync_collection_likes_body">高評価、低評価した動画や音楽。</string>
     <string name="sync_collection_subscriptions_body">あなたがフォローしているチャンネル。</string>
     <string name="sync_collection_settings_body">再生、外観、ダウンロードの設定。</string>
     <string name="sync_collection_recommendation_profile_body">あなたが見ているものについて OpenTube が学んだこと。</string>
@@ -2837,19 +2723,19 @@
     <string name="backup_busy">別のインポートまたはエクスポートがまだ実行中です</string>
     <string name="export_app_data_title">アプリデータのバックアップ</string>
     <string name="export_app_data_desc">登録チャンネル、視聴履歴、再生リスト、設定をエクスポートします</string>
-    <string name="error_age_restricted">年齢制限のあるコンテンツ</string>
-    <string name="error_age_restricted_hint">このビデオは、年齢確認済みのサインイン ユーザーのみが視聴できます。</string>
+    <string name="error_age_restricted">この動画には年齢制限があります</string>
+    <string name="error_age_restricted_hint">この動画を視聴するには、年齢確認済みのログインしているユーザーである必要があります。</string>
     <string name="error_private_video_hint">この動画の所有者は非公開に設定しています。</string>
     <string name="error_geo_restricted">お住まいの地域では利用できません</string>
     <string name="error_geo_restricted_hint">コンテンツ所有者は、あなたの国でこの動画を制限しました。 VPN を使用してみてください。</string>
     <string name="error_paid_content">有料・レンタルコンテンツ</string>
-    <string name="error_paid_content_hint">このビデオは YouTube で購入またはレンタルする必要があります。</string>
+    <string name="error_paid_content_hint">この動画は YouTube で購入またはレンタルする必要があります。</string>
     <string name="error_members_or_paid">メンバー限定または有料動画</string>
     <string name="error_members_or_paid_hint">この動画を視聴するには、チャンネル メンバーシップまたは YouTube での購入が必要です。</string>
     <string name="error_rate_limited">YouTube はこのネットワークを制限しています</string>
     <string name="error_rate_limited_hint">しばらく待ってから再試行するか、ネットワークを切り替えてください。</string>
-    <string name="error_yt_music_premium">YouTube Music プレミアム コンテンツ</string>
-    <string name="error_yt_music_premium_hint">このトラックは、YouTube Music プレミアム加入者のみが利用できます。</string>
+    <string name="error_yt_music_premium">YouTube Music Premium コンテンツ</string>
+    <string name="error_yt_music_premium_hint">このトラックは、YouTube Music Premium加入者のみが利用できます。</string>
     <string name="error_channel_terminated">チャンネルは終了しました</string>
     <string name="error_channel_terminated_hint">このチャンネルは YouTube には存在しません。</string>
     <string name="error_captcha">YouTube CAPTCHA が必要です</string>
@@ -2860,9 +2746,9 @@
     <string name="error_bot_wall_session">YouTube はあなたがボットではないことを確認したいと考えています</string>
     <string name="error_bot_wall_session_hint">YouTube セッションをリセットして、再試行してください。</string>
     <string name="error_login_required">サインインが必要です</string>
-    <string name="error_login_required_hint">YouTube は、サインインしたアカウントに対してのみこのビデオを再生します。</string>
-    <string name="error_not_available">ビデオは利用できません</string>
-    <string name="error_not_available_hint">このビデオは YouTube によって削除されたか、非公開にされたか、削除された可能性があります。</string>
+    <string name="error_login_required_hint">YouTube は、サインインしたアカウントに対してのみこの動画を再生します。</string>
+    <string name="error_not_available">動画は利用できません</string>
+    <string name="error_not_available_hint">この動画は、YouTubeまたはユーザーによって削除されたか、非公開にされた可能性があります。</string>
     <string name="error_not_supported">コンテンツタイプがサポートされていません</string>
     <string name="error_not_supported_hint">この形式またはコンテンツ タイプは OpenTube では再生できません。</string>
     <string name="error_no_internet">インターネット接続がありません</string>
@@ -2870,13 +2756,13 @@
     <string name="error_timeout">接続がタイムアウトしました</string>
     <string name="error_timeout_hint">サーバーの応答に時間がかかりすぎました。接続を確認して、もう一度試してください。</string>
     <string name="error_network">ネットワークエラー</string>
-    <string name="error_network_hint">ネットワークの問題により、ビデオを読み込むことができませんでした。接続を確認して、もう一度試してください。</string>
+    <string name="error_network_hint">ネットワークの問題により、動画を読み込むことができませんでした。接続を確認して、もう一度試してください。</string>
     <string name="error_http_forbidden">アクセスが拒否されました (403)</string>
-    <string name="error_http_forbidden_hint">YouTube はこのストリームの配信を拒否しました。ビデオのリンクが期限切れになっている可能性があります。再読み込みしてください。</string>
+    <string name="error_http_forbidden_hint">YouTube はこのストリームの配信を拒否しました。動画のリンクが期限切れになっている可能性があります。再読み込みしてください。</string>
     <string name="error_http_general">HTTP エラー %1$s</string>
     <string name="error_http_general_hint">YouTube が予期しない応答 (%1$s) を返しました。しばらくしてからもう一度試してください。</string>
     <string name="error_stream_failed">メディアストリームが失敗しました</string>
-    <string name="error_stream_failed_hint">ビデオ ストリームを読み取れませんでした。これは一時的な YouTube の問題である可能性があります。</string>
+    <string name="error_stream_failed_hint">動画ストリームを読み取れませんでした。これは一時的な YouTube の問題である可能性があります。</string>
     <string name="error_codec_issue">再生エラー (コーデックの問題)</string>
     <string name="error_codec_issue_hint">お使いのデバイスはこのストリームをデコードできませんでした。より低い品質を選択してみてください。</string>
     <string name="error_playback_failed">再生に失敗しました</string>
@@ -2907,23 +2793,23 @@
     <string name="player_settings_overlay_cc">クローズドキャプションボタン</string>
     <string name="player_settings_overlay_cc_subtitle">動画プレーヤーのオーバーレイに CC ボタンを表示する</string>
     <string name="player_settings_overlay_pip">ピクチャインピクチャボタン</string>
-    <string name="player_settings_overlay_pip_subtitle">ビデオプレーヤーオーバーレイにPiPボタンを表示します</string>
+    <string name="player_settings_overlay_pip_subtitle">動画プレーヤーオーバーレイにPiPボタンを表示します</string>
     <string name="player_settings_auto_pip_title">自動ピクチャーインピクチャー</string>
     <string name="player_settings_auto_pip_subtitle">アプリを終了するとピクチャーインピクチャーに切り替わります</string>
     <string name="player_settings_overlay_autoplay">自動再生の切り替え</string>
-    <string name="player_settings_overlay_autoplay_subtitle">ビデオプレーヤーオーバーレイに自動再生トグルを表示します</string>
+    <string name="player_settings_overlay_autoplay_subtitle">動画プレーヤーオーバーレイに自動再生トグルを表示します</string>
     <string name="player_settings_overlay_sleep_timer">スリープタイマーボタン</string>
-    <string name="player_settings_overlay_sleep_timer_subtitle">ビデオプレーヤーのオーバーレイにスリープタイマーボタンを表示します</string>
+    <string name="player_settings_overlay_sleep_timer_subtitle">動画プレーヤーのオーバーレイにスリープタイマーボタンを表示します</string>
     <string name="player_settings_overlay_lock_mode">ロックモードボタン</string>
     <string name="player_settings_overlay_lock_mode_subtitle">プレーヤーのロック ボタンを表示して誤ったタッチをブロックします</string>
     <string name="player_settings_overlay_speed_indicator">再生速度インジケーター</string>
-    <string name="player_settings_overlay_speed_indicator_subtitle">ビデオプレーヤーのオーバーレイに現在の速度を表示します</string>
+    <string name="player_settings_overlay_speed_indicator_subtitle">動画プレーヤーのオーバーレイに現在の速度を表示します</string>
     <string name="player_settings_overlay_comments">コメントボタン</string>
     <string name="player_settings_overlay_comments_subtitle">サイドパネルのコメントを全画面で開く</string>
     <string name="player_settings_overlay_sponsorblock">SponsorBlockボタン</string>
-    <string name="player_settings_overlay_sponsorblock_subtitle">SponsorBlock がオンで、ビデオにセグメントがある場合に表示されます。</string>
+    <string name="player_settings_overlay_sponsorblock_subtitle">SponsorBlock がオンで、動画にセグメントがある場合に表示されます</string>
     <string name="player_settings_overlay_next_prev">「前へ」ボタンと「次へ」ボタン</string>
-    <string name="player_settings_overlay_next_prev_subtitle">ビデオプレーヤーオーバーレイに前と次のビデオボタンを表示します</string>
+    <string name="player_settings_overlay_next_prev_subtitle">動画プレーヤーオーバーレイに前と次の動画ボタンを表示します</string>
     <string name="player_action_background">背景</string>
     <string name="player_action_copy_link">リンクをコピー</string>
     <string name="player_action_copy_link_at_time">時間付きでコピー</string>
@@ -2969,7 +2855,7 @@
     <string name="master_backup_export_missing">%1$s なしでバックアップが保存されました。それぞれを一度開き、再度バックアップしてそれらを含めます。</string>
     <string name="profiles_ask_whos_watching">誰が見ているか尋ねる</string>
     <string name="profiles_ask_whos_watching_summary">2 つ以上のプロファイルがある場合、アプリを開いたときに 1 つを選択します</string>
-    <string name="profiles_whos_watching">誰が見てるの？</string>
+    <string name="profiles_whos_watching">誰が視聴しますか？</string>
     <string name="profiles_show_others">他のプロファイルを表示する</string>
     <string name="profiles_hide_others">他のプロファイルを非表示にする</string>
     <string name="profiles_action_description">プロファイル: %1$s。プロファイルを切り替える</string>
@@ -3031,11 +2917,8 @@
     <string name="diagnostics_loading">ログを読んでいます…</string>
     <string name="diagnostics_copied">レポートをクリップボードにコピーしました</string>
     <string name="add_all_to_playlist">再生リストに追加する</string>
-    <string name="merge_playlist_dialog_title">すべての曲を…に追加します</string>
-    <plurals name="merge_playlist_success">
-        <item quantity="other">「%2$s」に %1$d 曲を追加しました</item>
-    </plurals>
-    <string name="merge_playlist_no_playlists">再生リストはまだありません。まず作成してください。</string>
+    <string name="merge_playlist_dialog_title">すべての曲を以下に追加</string>
+    <string name="merge_playlist_no_playlists">再生リストはまだありません。まず作成してください！</string>
     <string name="profile_export_success">プロファイルは正常にエクスポートされました</string>
     <string name="profile_export_failed">エクスポートに失敗しました</string>
     <string name="profile_import_success">プロファイルは正常にインポートされました</string>
@@ -3066,13 +2949,10 @@
     <string name="taste_pacing_context">現在のコンテキスト: %1$s</string>
     <string name="taste_complexity">複雑</string>
     <string name="taste_duration">期間の設定</string>
-    <string name="taste_duration_detail">値が大きいほど、長いビデオに傾きます。</string>
+    <string name="taste_duration_detail">値が大きいほど、長い動画に傾きます。</string>
     <string name="taste_live_affinity">ライブアフィニティ</string>
     <string name="taste_live_affinity_detail">プロファイルに適合するライブ コンテンツの量</string>
     <string name="taste_topic_breadth">トピックの幅広さ</string>
-    <plurals name="taste_topic_breadth_detail">
-        <item quantity="other">グローバル ベクトル内の %1$d 個のトピック</item>
-    </plurals>
     <string name="interest_weights_title">金利の重み付け</string>
     <string name="interest_weights_subtitle">保護観察と証拠のチェック後に最も重要視されたトピック</string>
     <string name="interest_weights_empty">トピックの重みはまだありません。</string>
@@ -3280,9 +3160,9 @@
     <string name="widget_on_repeat">リピート中</string>
     <string name="widget_on_repeat_description">何度も戻ってくる曲</string>
     <string name="widget_no_on_repeat">再生し続ける曲がここに表示されます</string>
-    <string name="widget_recently_played_description">中断したところからビデオを再開する</string>
+    <string name="widget_recently_played_description">中断したところから動画を再開</string>
     <string name="widget_downloads_label">ダウンロード</string>
-    <string name="widget_downloads_description">ダウンロードしたビデオや曲を再生する</string>
+    <string name="widget_downloads_description">ダウンロードした動画や曲を再生</string>
     <string name="widget_recently_played">視聴を続ける</string>
     <string name="widget_downloads">ダウンロード</string>
     <string name="widget_nothing_playing">何も遊んでいない</string>
@@ -3295,15 +3175,9 @@
     <string name="widget_open_history">履歴を開く</string>
     <string name="widget_no_recent">視聴した動画がここに表示されます</string>
     <string name="widget_no_downloads">ダウンロードはここに表示されます</string>
-    <string name="widget_unlike">いいねから削除</string>
+    <string name="widget_unlike">高評価した動画から削除</string>
     <string name="widget_open_player">プレーヤーを開く</string>
     <string name="widget_short_badge">短い</string>
-    <plurals name="widget_minutes_left">
-        <item quantity="other">残り %d 分</item>
-    </plurals>
-    <plurals name="widget_downloads_in_progress">
-        <item quantity="other">%d ダウンロード中</item>
-    </plurals>
     <string name="widget_browse_downloads">ダウンロードを参照する</string>
     <string name="widget_shuffle">シャッフル</string>
     <string name="widget_identify_song">曲を特定する</string>
@@ -3316,12 +3190,6 @@
     <string name="widget_config_playlist">あなたの再生リスト</string>
     <string name="widget_playlist_empty">ここにはまだ何もありません</string>
     <string name="widget_refresh">更新</string>
-    <plurals name="widget_playlist_songs">
-        <item quantity="other">%d 曲</item>
-    </plurals>
-    <plurals name="widget_playlist_videos">
-        <item quantity="other">%d 本の動画</item>
-    </plurals>
     <string name="widget_week_label">あなたの週</string>
     <string name="widget_week_description">過去 7 日間の視聴内容</string>
     <string name="widget_week_title">過去 7 日間</string>
@@ -3402,11 +3270,8 @@
     <string name="subtitle_translation_unavailable">翻訳は利用できません — %1$s を表示しています</string>
     <string name="ui_skipped_segment">%1$s をスキップしました</string>
     <string name="sb_segment_notice">%1$s セグメント</string>
-    <string name="sb_off_for_video">このビデオでは SponsorBlock がオフになっています</string>
-    <string name="sb_on_for_video">このビデオでは SponsorBlock がオンになっています</string>
-    <plurals name="sb_video_segments">
-        <item quantity="other">このビデオには %d 個のセグメントがあります</item>
-    </plurals>
+    <string name="sb_off_for_video">この動画では SponsorBlock がオフになっています</string>
+    <string name="sb_on_for_video">この動画では SponsorBlock がオンになっています</string>
     <string name="ui_started_download">ダウンロードを開始しました: %1$s</string>
     <string name="ui_download_start_failed">ダウンロードを開始できませんでした: %1$s</string>
     <string name="toast_unsubscribed_from">%1$s の登録を解除しました</string>
@@ -3429,9 +3294,6 @@
     </plurals>
     <string name="toast_failed_to_download_playlist">再生リストのダウンロードに失敗しました</string>
     <string name="toast_error_downloading_playlist">再生リストのダウンロード中にエラーが発生しました</string>
-    <plurals name="toast_downloaded_tracks">
-        <item quantity="other">%1$d トラックをダウンロードしました</item>
-    </plurals>
     <string name="toast_added_to_playlist">再生リストに追加されました</string>
     <string name="toast_failed_to_add_track">トラックの追加に失敗しました</string>
     <string name="toast_removed_from_playlist">再生リストから削除されました</string>
@@ -3454,12 +3316,6 @@
     <string name="notification_download_paused">一時停止中 — %1$s</string>
     <string name="notification_download_paused_hint">タップして再開</string>
     <string name="notification_download_progress">%1$d%% • %2$s / %3$s</string>
-    <plurals name="notification_downloads_active">
-        <item quantity="other">%1$d 個のアイテムをダウンロードしています</item>
-    </plurals>
-    <plurals name="notification_downloads_paused">
-        <item quantity="other">%1$d 件のダウンロードが一時停止されました</item>
-    </plurals>
     <string name="notification_more">+%1$d 詳細</string>
     <string name="notification_new_videos">新しい動画</string>
     <plurals name="notification_new_videos_from_subscriptions">
@@ -3479,7 +3335,7 @@
     <string name="update_action_downloading">ダウンロード中</string>
     <string name="update_action_downloading_percent">ダウンロード中 %1$d%%</string>
     <string name="update_action_verifying">ファイルを確認する</string>
-    <string name="update_action_allow">インストールを許可する</string>
+    <string name="update_action_allow">インストールを許可</string>
     <string name="update_action_install">アップデートをインストール</string>
     <string name="update_action_installing">インストール中</string>
     <string name="update_permission_notice">OpenTube がアップデートをインストールできるようにします。 Android はこれを 1 回要求します。</string>
@@ -3489,20 +3345,20 @@
     <string name="update_failed_package">ファイルは OpenTube アップデートではないため、削除されました。</string>
     <string name="update_failed_install">Android はアップデートをインストールできませんでした。もう一度やり直してください。</string>
     <string name="notification_watch_later_reminder">後で見るリマインダー</string>
-    <string name="notification_video_live">ビデオはライブです</string>
+    <string name="notification_video_live">動画が公開されました</string>
     <string name="notification_channel_live">%1$s は現在公開中です: %2$s</string>
     <string name="notification_channel_downloads_description">ダウンロードの進行状況と完了を表示します</string>
     <string name="notification_channel_new_videos_description">登録チャンネルが新しい動画をアップロードしたときの通知</string>
-    <string name="notification_channel_video_playback_description">ビデオ再生コントロール</string>
+    <string name="notification_channel_video_playback_description">動画再生コントロール</string>
     <string name="notification_channel_music_playback_description">音楽再生コントロール</string>
-    <string name="notification_download_progress_description">ビデオとオーディオのダウンロードの進行状況</string>
+    <string name="notification_download_progress_description">動画と音声のダウンロードの進行状況</string>
     <string name="notification_channel_general_description">一般的なアプリの通知</string>
     <string name="notification_channel_break_reminders_description">就寝時間と休憩のリマインダー</string>
     <string name="notification_channel_updates_description">アプリのアップデート通知</string>
     <string name="notification_channel_import_description">登録チャンネルまたは視聴履歴のインポート中の進行状況を表示します</string>
     <string name="notification_channel_downloads">ダウンロード</string>
     <string name="notification_channel_new_videos">新しい動画</string>
-    <string name="notification_channel_video_playback">ビデオの再生</string>
+    <string name="notification_channel_video_playback">動画再生</string>
     <string name="notification_channel_music_playback">音楽の再生</string>
     <string name="notification_channel_general">一般</string>
     <string name="notification_channel_reminders">リマインダー</string>
@@ -3525,11 +3381,11 @@
     <string name="error_failed_to_load_content">コンテンツのロードに失敗しました</string>
     <string name="error_no_videos_found">動画が見つかりませんでした</string>
     <string name="error_no_shorts_found">Shorts が見つかりません</string>
-    <string name="error_no_live_videos_found">ライブビデオが見つかりません</string>
+    <string name="error_no_live_videos_found">ライブの動画が見つかりません</string>
     <string name="error_no_playlists_found">再生リストが見つかりません</string>
-    <string name="error_unable_to_load_next_video">次のビデオを読み込めません</string>
+    <string name="error_unable_to_load_next_video">次の動画を読み込めません</string>
     <string name="error_unable_to_play_quality_options">再生できません - すべての品質オプションが失敗しました</string>
-    <string name="error_all_stream_sources_failed">このビデオを再生できません。すべてのストリーム ソースがエラーを返しました。</string>
+    <string name="error_all_stream_sources_failed">この動画を再生できません。すべてのストリーム ソースがエラーを返しました。</string>
     <string name="error_remote_playback">リモート再生エラー。もう一度試してください。</string>
     <string name="error_playback_permission_denied">再生許可が拒否されました。もう一度試してください。</string>
     <string name="error_local_file_missing">このファイルはもうデバイス上にありません</string>
@@ -3549,37 +3405,22 @@
     <string name="local_filter_quality_4k">4K</string>
     <string name="local_filter_portrait">肖像画</string>
     <string name="local_filter_unwatched">未視聴</string>
-    <string name="local_view_all">全て</string>
+    <string name="local_view_all">すべて</string>
     <string name="local_view_folders">フォルダー</string>
     <string name="local_search_hint">動画や音楽を検索</string>
     <string name="local_continue_watching">視聴を続ける</string>
-    <string name="local_new_badge">新しい</string>
+    <string name="local_new_badge">新規</string>
     <string name="local_grid_view">グリッドとして表示</string>
     <string name="local_list_view">リストとして表示</string>
-    <plurals name="local_hidden_count">
-        <item quantity="other">%1$d 個のファイルが隠されています</item>
-    </plurals>
     <string name="local_manage">管理</string>
     <string name="local_partial_access_title">OpenTube では選択した動画のみが表示されます</string>
     <string name="local_partial_access_body">残りを表示するには、すべてのビデオへのアクセスを許可します。</string>
     <string name="local_open_settings">設定を開く</string>
-    <string name="local_permission_denied_body">ここで表示するには、アプリの設定でビデオや音楽へのアクセスを許可します。</string>
+    <string name="local_permission_denied_body">ここに表示するには、アプリの設定で動画や音楽へのアクセスを許可してください。</string>
     <string name="local_load_failed">このデバイス上のファイルを読み取れませんでした</string>
-    <plurals name="local_videos_count">
-        <item quantity="other">%1$d 本の動画</item>
-    </plurals>
-    <plurals name="local_songs_count">
-        <item quantity="other">%1$d 曲</item>
-    </plurals>
     <string name="local_menu_hide_folder">このフォルダを非表示にする</string>
     <string name="local_menu_delete_trash">30日間ゴミ箱に移動します</string>
     <string name="local_menu_delete_permanent">このデバイスから削除します</string>
-    <plurals name="local_files_trashed">
-        <item quantity="other">%1$d 個のファイルをゴミ箱に移動しました</item>
-    </plurals>
-    <plurals name="local_files_deleted">
-        <item quantity="other">%1$d 個のファイルを削除しました</item>
-    </plurals>
     <string name="local_delete_failed">そのファイルを削除できませんでした</string>
     <string name="local_folder_hidden">%1$s を非表示にしました</string>
     <string name="local_detail_folder">フォルダ</string>
@@ -3595,20 +3436,11 @@
     <string name="local_setting_hide_app_audio_desc">チャットアプリ、レコーダー、着信音フォルダー</string>
     <string name="local_setting_min_audio">より短い音声を非表示にする</string>
     <string name="local_setting_min_audio_off">すべての長さを表示</string>
-    <plurals name="local_setting_seconds">
-        <item quantity="other">%1$d 秒</item>
-    </plurals>
     <string name="local_setting_hidden_folders">隠しフォルダー</string>
     <string name="local_setting_no_hidden_folders">隠しフォルダーはありません</string>
     <string name="local_setting_show_folder">見せる</string>
     <string name="local_section_library">ライブラリ</string>
     <string name="downloads_search_hint">ダウンロードの検索</string>
-    <plurals name="delete_downloads_dialog_text">
-        <item quantity="other">このデバイスから %1$d 件のダウンロードを削除しますか?</item>
-    </plurals>
-    <plurals name="downloads_deleted">
-        <item quantity="other">%1$d 件のダウンロードが削除されました</item>
-    </plurals>
     <string name="downloads_sort_newest">最新</string>
     <string name="downloads_sort_oldest">最古の</string>
     <string name="downloads_sort_largest">最大</string>
@@ -3624,9 +3456,6 @@
     <string name="playlist_type_builtin">内蔵の再生リスト</string>
     <string name="playlist_type_yours">あなたの再生リスト</string>
     <string name="playlist_type_saved">保存元： YouTube</string>
-    <plurals name="playlist_videos_removed">
-        <item quantity="other">%1$d 個の動画を削除しました</item>
-    </plurals>
     <string name="error_insecure_stream_blocked">安全でないストリームがデバイス ポリシーによってブロックされました。</string>
     <string name="error_expiring_stream_urls">再生できません - ストリーム URL の有効期限が切れ続けます。</string>
     <string name="error_playback_device">再生デバイスエラー: %1$s</string>
@@ -3636,12 +3465,12 @@
     <string name="error_failed_to_load_media">メディアのロードに失敗しました: %1$s</string>
     <string name="error_failed_to_load_media_invalid_streams">メディアのロードに失敗しました: 無効なストリーム</string>
     <string name="error_playback_retry_hint">後でもう一度試すか、ネットワーク接続を確認してください。</string>
-    <string name="error_video_decoder_failed">ビデオデコーダが動作を停止しました</string>
-    <string name="error_video_decoder_failed_hint">「再試行」をタップしてビデオを再度ロードします。</string>
+    <string name="error_video_decoder_failed">動画デコーダーが動作を停止しました</string>
+    <string name="error_video_decoder_failed_hint">「再試行」をタップして動画を再読み込みします。</string>
     <string name="download_waiting_for_wifi">Wi-Fi を待っています</string>
     <string name="notification_download_saved_elsewhere">%1$s に保存されました。選択したフォルダは使用できません。</string>
     <string name="download_failed_try_again">ダウンロードに失敗しました。もう一度試してください。</string>
-    <string name="download_failed_unavailable">このビデオは現在ダウンロードできません</string>
+    <string name="download_failed_unavailable">この動画は現在ダウンロードできません</string>
     <string name="download_failed_no_audio">このダウンロードで使用できる音声はありません</string>
     <string name="download_failed_refused">YouTube はダウンロードを拒否しました。後でもう一度試してください。</string>
     <string name="download_failed_disk_full">十分な収納スペースがない</string>
@@ -3654,14 +3483,14 @@
     <string name="download_collection_remove_body">別のダウンロードされた再生リストに保持されていない限り、そのダウンロードも削除されます。</string>
     <string name="download_collection_delete_files">ダウンロードを削除する</string>
     <string name="download_collection_keep_files">ファイルを保持する</string>
-    <string name="download_merging_audio_video">オーディオとビデオを結合しています…</string>
-    <string name="download_muxing_incompatible">多重化に失敗しました - オーディオ形式がビデオ コンテナと互換性がありません。再ダウンロードしてみてください。</string>
+    <string name="download_merging_audio_video">音声と動画を結合しています…</string>
+    <string name="download_muxing_incompatible">多重化に失敗しました - 音声の形式が動画コンテナと互換性がありません。再ダウンロードしてみてください。</string>
     <string name="download_muxing_failed_retry">多重化に失敗しました - 再ダウンロードしてください。</string>
     <string name="download_url_expired">URL の有効期限が切れました (403)。再取得が必要です。</string>
     <string name="download_stream_blocked_403">ストリームがブロックされているか、期限切れです (HTTP 403)。別の品質またはコーデックを試すか、後でもう一度試してください。</string>
     <string name="download_sabr_failed">SABRのダウンロードに失敗しました</string>
     <string name="download_sabr_failed_try_again">SABRのダウンロードに失敗しました。もう一度試してください。</string>
-    <string name="download_failed_video_length">ビデオコンテンツの長さを取得できませんでした</string>
+    <string name="download_failed_video_length">動画コンテンツの長さを取得できませんでした</string>
     <string name="download_failed_audio_length">音声コンテンツの長さを取得できませんでした</string>
     <string name="download_workers_failed">1 つ以上のワーカーが失敗しました</string>
     <string name="download_block_failed">%1$s のブロックに失敗しました: %2$s</string>
@@ -3682,13 +3511,10 @@
     <string name="donations_cryptocurrency">暗号通貨</string>
     <string name="import_no_history_entries">ファイル内に視聴履歴エントリが見つかりません</string>
     <string name="import_no_videos">再生リスト ファイルに動画が見つかりません</string>
-    <string name="import_no_likes">「いいね！」は見つかりませんでした。英語の Google アカウントを使用して、YouTube のマイ アクティビティを JSON としてエクスポートします。</string>
+    <string name="import_no_likes">高評価した動画は見つかりませんでした。英語の Google アカウントを使用して、YouTube のマイ アクティビティを JSON としてエクスポートします。</string>
     <string name="import_no_content">このバックアップにはインポート可能なコンテンツが見つかりません</string>
     <string name="import_invalid_format">認識できないバックアップ形式 - 正しいファイルを選択していることを確認してください</string>
     <string name="import_failed_template">インポートに失敗しました: %1$s</string>
-    <plurals name="duration_minutes">
-        <item quantity="other">%1$d 分</item>
-    </plurals>
     <string name="duration_hours_minutes_short">%1$dh %2$dm</string>
     <string name="storage_size_gb">%1$.1f GB</string>
     <string name="duration_hours_decimal">%1$.1fh</string>
@@ -3698,7 +3524,7 @@
     <string name="fallback_unknown_playlist">不明な再生リスト</string>
     <string name="fallback_unknown_artist">不明なアーティスト</string>
     <string name="fallback_unknown_album">未知のアルバム</string>
-    <string name="fallback_unknown_video">不明なビデオ</string>
+    <string name="fallback_unknown_video">不明な動画</string>
     <string name="fallback_local_video">ローカルの動画</string>
     <string name="fallback_local_audio">ローカルオーディオ</string>
     <string name="fallback_your_saved_shorts">保存したショート動画</string>
@@ -3711,7 +3537,7 @@
     <string name="reorder_queue_item">キューアイテムを並べ替える</string>
     <string name="music_search_no_results">\"%1$s\" の結果はありません</string>
     <plurals name="chapters_count_template">
-        <item quantity="other">%1$d 章</item>
+        <item quantity="other">%1$d 個のチャプター</item>
     </plurals>
     <string name="settings_navigation_bar_title">ナビゲーションバー</string>
     <string name="settings_language_region_title">言語と地域</string>
@@ -3731,9 +3557,9 @@
     <string name="settings_appearance_summary">テーマ、アプリアイコン、レイアウト、ナビゲーションバー</string>
     <string name="settings_language_region_summary">アプリの言語、コンテンツの言語、国</string>
     <string name="settings_playback_summary">自動再生、ジェスチャー、キャプション、プレーヤー ボタン</string>
-    <string name="settings_quality_summary">ビデオ、Shorts、音楽の品質</string>
+    <string name="settings_quality_summary">動画、ショート動画、音楽の品質</string>
     <string name="settings_content_summary">ホーム、登録チャンネル、Shorts、メモ</string>
-    <string name="settings_topics_summary">フォローするトピックと非表示にするトピック</string>
+    <string name="settings_topics_summary">フォローまたは非表示にするトピックの選択</string>
     <string name="settings_integrations_summary">SponsorBlock、DeArrow、低評価など</string>
     <string name="settings_backup_summary">エクスポート、インポート、自動バックアップ</string>
     <string name="settings_history_summary">検索履歴と提案</string>
@@ -3765,7 +3591,7 @@
     <string name="settings_custom_theme_summary">独自のテーマを作成、インポート、共有する</string>
     <string name="settings_section_style">スタイル</string>
     <string name="settings_section_layout">レイアウト</string>
-    <string name="settings_section_video_cards">ビデオカード</string>
+    <string name="settings_section_video_cards">動画カード</string>
     <string name="settings_section_more">もっと</string>
     <string name="settings_music_artwork_size_title">音楽アートワークのサイズ</string>
     <string name="settings_music_artwork_size_summary">音楽ページのアルバム アートとカードのサイズ</string>
@@ -3778,7 +3604,7 @@
     <string name="settings_keywords_theme">ダークモード、ナイトモード、ライトモード、カラー、パレット、アクセント</string>
     <string name="settings_keywords_style">ダークモード、ナイトモード、ライトモード、Amoled、ピュアブラック、OLED</string>
     <string name="settings_keywords_app_icon">ランチャー、ホーム画面アイコン、ロゴ</string>
-    <string name="settings_keywords_interface_mode">テレビ、テレビ、リーンバック、タブレットのレイアウト</string>
+    <string name="settings_keywords_interface_mode">TV、テレビ、リーンバック、タブレットのレイアウト</string>
     <string name="settings_keywords_nav_bar">ボトムバー、タブ、ナビゲーションレール</string>
     <string name="settings_apply">適用</string>
     <string name="settings_custom_theme_saved">カスタムテーマが保存されました</string>
@@ -3791,14 +3617,14 @@
     <string name="settings_shorts_tab_disabled_summary">Shorts はフィードとコンテンツでオフになっています</string>
     <string name="settings_section_seek_bar">シークバー</string>
     <string name="settings_section_music_player">音楽プレーヤー</string>
-    <string name="settings_section_video_player">ビデオプレーヤー</string>
+    <string name="settings_section_video_player">動画プレーヤー</string>
     <string name="settings_section_mini_player">ミニプレーヤー</string>
     <string name="settings_seekbar_custom_width">カスタム幅</string>
     <string name="settings_content_language_summary">タイトル、トレンド、おすすめの言語</string>
     <string name="settings_content_country_summary">トレンド、チャート、おすすめに使用される国</string>
     <string name="settings_keywords_region">トレンドの地域、国、場所、チャート</string>
     <string name="settings_keywords_language">ロケール、翻訳、タイトル</string>
-    <string name="settings_original_titles">オリジナルタイトル</string>
+    <string name="settings_original_titles">オリジナルのタイトル</string>
     <string name="settings_original_titles_summary">動画のオリジナルの言語でタイトルと説明を表示します</string>
     <string name="settings_keywords_original_titles">未翻訳、自動翻訳、翻訳、原語、タイトル、説明</string>
     <string name="settings_section_speed">スピード</string>
@@ -3809,12 +3635,12 @@
     <string name="settings_section_shorts_player">Shorts プレーヤー</string>
     <string name="settings_section_music">音楽</string>
     <string name="settings_section_advanced">高度な</string>
-    <string name="settings_keywords_autoplay">次のビデオ、次のビデオ、連続再生</string>
+    <string name="settings_keywords_autoplay">次の動画、次に再生される動画、連続再生</string>
     <string name="settings_keywords_captions">字幕、CC、クローズドキャプション</string>
     <string name="settings_keywords_next_prev">スキップ、前の動画、次の動画、ダブルタップ</string>
     <string name="settings_keywords_gestures">スワイプ、ダブルタップ、タッチ</string>
-    <string name="settings_keywords_tilt_fullscreen">回転、回転ロック、自動回転、横向き、横向き</string>
-    <string name="settings_speed_preset_hint">例えば1.35</string>
+    <string name="settings_keywords_tilt_fullscreen">回転、回転ロック、自動回転、横向き、横方向</string>
+    <string name="settings_speed_preset_hint">例: 1.35</string>
     <string name="settings_speed_preset_add">プリセットの追加</string>
     <string name="settings_buffer_min">最小バッファ</string>
     <string name="settings_buffer_max">最大バッファ</string>
@@ -3823,13 +3649,13 @@
     <string name="settings_buffer_profiles">プロファイル</string>
     <string name="settings_buffer_range">%1$s から %2$s まで</string>
     <string name="settings_seconds_value">%1$s s</string>
-    <string name="settings_quality_tab_video">ビデオ</string>
+    <string name="settings_quality_tab_video">動画</string>
     <string name="settings_quality_tab_shorts">Shorts</string>
     <string name="settings_quality_tab_music">音楽</string>
     <string name="settings_section_thumbnails">サムネイル</string>
-    <string name="thumbnail_quality_high">高い</string>
-    <string name="thumbnail_quality_medium">中くらい</string>
-    <string name="thumbnail_quality_low">低い</string>
+    <string name="thumbnail_quality_high">高画質</string>
+    <string name="thumbnail_quality_medium">標準</string>
+    <string name="thumbnail_quality_low">低画質</string>
     <string name="thumbnail_quality_high_desc">最も鮮明で、最も多くのデータを使用します</string>
     <string name="thumbnail_quality_medium_desc">携帯電話ではクリア、データ量は約半分</string>
     <string name="thumbnail_quality_low_desc">データ量は最小限、大きなカードではソフト</string>
@@ -3837,11 +3663,11 @@
     <string name="thumbnail_quality_off_desc">ダウンロードとデバイス ファイルを除いて何もロードしません</string>
     <string name="thumbnail_quality_notice">低品質またはオフでは、すべてのフィードと Shorts にデータが保存されます。ダウンロードとデバイス ファイルはカバーを保持します。</string>
     <string name="settings_keywords_thumbnails">サムネイル、画像、データセーバー、データ使用量、サムネイルを非表示、画像なし</string>
-    <string name="settings_quality_wifi">Wi-Fi で</string>
-    <string name="settings_quality_mobile">モバイルデータ通信について</string>
+    <string name="settings_quality_wifi">画質 (Wi-Fi)</string>
+    <string name="settings_quality_mobile">画質 (モバイルデータ通信)</string>
     <string name="settings_section_resolution">解像度</string>
     <string name="settings_section_codec">コーデック</string>
-    <string name="settings_music_quality_auto_summary">Wi-Fi では高、モバイル データでは中程度</string>
+    <string name="settings_music_quality_auto_summary">Wi-Fi では高音質、モバイル データでは標準</string>
     <string name="settings_keywords_quality">解像度、1080p、4k、hd、データ使用量</string>
     <string name="settings_keywords_codec">h264、avc、vp9、av1、ハードウェア デコード</string>
     <string name="settings_quality_preferred_codec">優先コーデック</string>
@@ -3854,7 +3680,7 @@
     <string name="content_settings_open_links_subtitle">ここで開くリンクを選択してください</string>
     <string name="content_settings_open_links_all">すべての YouTube アドレスに対してオン</string>
     <string name="content_settings_open_links_some">%2$d アドレスのうち %1$d に対してオン</string>
-    <string name="content_settings_open_links_off">オフ。リンクが別のアプリで開かれる</string>
+    <string name="content_settings_open_links_off">オフ。リンクが別のアプリで開かれます</string>
     <string name="content_settings_open_links_system_asks">Android はどのアプリを使用するかを尋ねます</string>
     <string name="content_settings_shared_links_title">共有リンク</string>
     <string name="content_settings_shared_links_subtitle">OpenTube に共有されたビデオの動作</string>
@@ -3946,7 +3772,7 @@
     <string name="device_info_section_device">デバイス</string>
     <string name="device_info_section_system">システム</string>
     <string name="device_info_section_display">画面</string>
-    <string name="device_info_section_media">ビデオのデコード</string>
+    <string name="device_info_section_media">動画のデコード</string>
     <string name="device_info_section_app">アプリ</string>
     <string name="device_info_model">モデル</string>
     <string name="device_info_brand">ブランド</string>
@@ -3990,7 +3816,7 @@
     <string name="settings_custom_theme_delete_title">%1$s を削除しますか?</string>
     <string name="settings_custom_theme_delete_body">これを元に戻すことはできません。</string>
     <string name="settings_custom_theme_name">テーマ名</string>
-    <string name="settings_custom_theme_start_from">から開始</string>
+    <string name="settings_custom_theme_start_from">ここから始める</string>
     <string name="settings_custom_theme_count">%1$d/%2$d テーマ</string>
     <string name="settings_custom_theme_empty">カスタムテーマはまだありません</string>
     <string name="settings_custom_theme_empty_body">任意のパレットから開始するか、OpenTube Desktop で作成したパレットをインポートします。</string>
@@ -4018,9 +3844,6 @@
     <string name="settings_theme_role_error">エラー</string>
     <string name="settings_theme_color_with_opacity">%1$s · %2$d%% 不透明度</string>
     <string name="settings_keywords_custom_themes">カスタム テーマ、パレット、色、色、インポート、エクスポート、共有、デスクトップ</string>
-    <plurals name="settings_custom_theme_imported">
-        <item quantity="other">%1$d 個のテーマがインポートされました</item>
-    </plurals>
     <string name="settings_custom_theme_in_use">使用中</string>
     <string name="settings_custom_theme_export_failed">テーマを保存できませんでした</string>
     <string name="taste_title">あなたの好み</string>
@@ -4032,7 +3855,7 @@
     <string name="taste_shape_description">この時間帯に見ているものに対するあなたのプロファイル</string>
     <string name="taste_interests_header">興味のあること</string>
     <string name="taste_interests_footer">トピックをブーストしてさらに表示するか、ブロックして何も表示しません。</string>
-    <string name="taste_interests_empty">いくつかのビデオを見ると、あなたの興味がここに表示されます</string>
+    <string name="taste_interests_empty">いくつかの動画を見ると、あなたの興味がここに表示されます</string>
     <string name="taste_topic_boosted">ブーストされた</string>
     <string name="taste_picks_header">あなたのおすすめ</string>
     <string name="taste_evidence_often">よく見ました</string>
@@ -4041,7 +3864,7 @@
     <string name="taste_evidence_none">まだ見ていない</string>
     <string name="taste_topic_boost">このようなものをさらに表示</string>
     <string name="taste_topic_unboost">ブーストをやめる</string>
-    <string name="taste_topic_block">トピックをブロックする</string>
+    <string name="taste_topic_block">トピックをブロック</string>
     <string name="taste_topic_block_named">%1$s をブロック</string>
     <string name="taste_channels_header">好みのチャンネル</string>
     <string name="taste_channel_block">チャンネルをブロック</string>
@@ -4050,9 +3873,6 @@
     <string name="taste_music_stage">学習段階</string>
     <string name="taste_hidden_title">あなたから隠された</string>
     <string name="taste_hidden_summary">ブロックされたトピック、チャンネル、アーティスト</string>
-    <plurals name="taste_hidden_count">
-        <item quantity="other">%d 個のアイテムが非表示になっています</item>
-    </plurals>
     <string name="taste_hidden_none">何も隠されていません</string>
     <string name="taste_hidden_empty_title">何も隠されていません</string>
     <string name="taste_hidden_empty_body">ブロックしたトピック、チャンネル、アーティストがここに表示されます。</string>
@@ -4063,9 +3883,9 @@
     <string name="taste_unblock_item">%1$s のブロックを解除する</string>
     <string name="taste_unknown_channel">不明なチャンネル</string>
     <string name="taste_data_header">あなたのデータ</string>
-    <string name="taste_export_video">ビデオプロファイルをエクスポートする</string>
-    <string name="taste_import_video">ビデオプロファイルをインポートする</string>
-    <string name="taste_reset_video">ビデオプロファイルをリセットする</string>
+    <string name="taste_export_video">動画プロファイルをエクスポート</string>
+    <string name="taste_import_video">動画プロファイルをインポート</string>
+    <string name="taste_reset_video">動画プロファイルをリセット</string>
     <string name="taste_export_music">音楽プロファイルをエクスポートする</string>
     <string name="taste_import_music">音楽プロファイルをインポートする</string>
     <string name="taste_reset_music">音楽プロファイルをリセットする</string>
@@ -4080,7 +3900,7 @@
     <string name="taste_starter_searches_detail">%1$s。 OpenTube が視聴内容を学習するまで使用されます。</string>
     <string name="recap_title">OpenTube ハイライト</string>
     <string name="recap_summary">月ごとに見た、聴いたものの要約</string>
-    <string name="recap_keywords">ラップされた、統計、統計、ハイライト、年間レビュー、総再生時間、聴取時間、最も視聴された、トップアーティスト</string>
+    <string name="recap_keywords">ラップされた、統計、統計情報、ハイライト、年間レビュー、総再生時間、聴取時間、最も視聴された、トップアーティスト</string>
     <string name="recap_period_month">1ヶ月</string>
     <string name="recap_period_year">1年</string>
     <string name="recap_period_all">全期間</string>
@@ -4114,12 +3934,6 @@
     <plurals name="recap_views_count">
         <item quantity="other">%d 回視聴</item>
     </plurals>
-    <plurals name="recap_plays_count">
-        <item quantity="other">%d 回再生</item>
-    </plurals>
-    <plurals name="recap_times_count">
-        <item quantity="other">%d 回</item>
-    </plurals>
     <string name="recap_topics_title">あなたが調べたトピック</string>
     <string name="recap_topics_new">新しいコンテンツの発見: %1$s</string>
     <string name="recap_formats_title">視聴したコンテンツ</string>
@@ -4129,21 +3943,15 @@
     <string name="recap_format_music">音楽</string>
     <string name="recap_format_share">%1$s · %2$s</string>
     <string name="recap_discoveries_title">新しいコンテンツの発見</string>
-    <plurals name="recap_new_channels">
-        <item quantity="other">%d 個の新しいチャンネル</item>
-    </plurals>
-    <plurals name="recap_new_artists">
-        <item quantity="other">%d 人の新しいアーティスト</item>
-    </plurals>
     <string name="recap_passed_title">あなたが伝えたもの</string>
     <string name="recap_passed_subtitle">早くスキップされた、嫌われた、または非表示になった</string>
-    <string name="recap_skipped_videos">スキップしたビデオ</string>
+    <string name="recap_skipped_videos">スキップした動画</string>
     <string name="recap_skipped_channels">最もスキップしたチャンネル</string>
     <string name="recap_skipped_tracks">スキップした曲</string>
     <string name="recap_dislikes">低評価</string>
     <string name="recap_blocked">ブロック</string>
     <string name="recap_library_title">あなたのライブラリ</string>
-    <string name="recap_likes">いいね！</string>
+    <string name="recap_likes">高評価</string>
     <string name="recap_saves">保存されました</string>
     <string name="recap_downloads">ダウンロード</string>
     <string name="recap_searches">検索</string>
@@ -4153,9 +3961,6 @@
     <string name="recap_unnamed_item">再生したもの</string>
     <string name="recap_history_title">視聴履歴から</string>
     <string name="recap_history_subtitle">概算: ハイライトがカウントされる前からの履歴内のチャンネルごとの動画数</string>
-    <plurals name="recap_videos_count">
-        <item quantity="other">%d 本の動画</item>
-    </plurals>
     <string name="recap_empty_title">あなたのハイライトが始まります</string>
     <string name="recap_empty_body">OpenTube は、これらの統計をこのデバイス上でのみ保持します。しばらく見たり聞いたりすると、さらに表示されます。</string>
     <string name="recap_period_empty">この期間には何も記録されていません</string>
@@ -4224,32 +4029,17 @@
     <string name="playlist_import_too_new">この再生リストには新しいバージョンの OpenTube が必要です</string>
     <string name="playlist_import_empty">この再生リストにはインポートする動画がありません</string>
     <string name="playlist_import_unreadable">このファイルを読み取れませんでした</string>
-    <plurals name="playlist_imported">
-        <item quantity="other">%1$s、%2$d 個のビデオをインポートしました</item>
-    </plurals>
     <string name="content_settings_remove_watched_watch_later_title">視聴した動画を削除する</string>
-    <string name="content_settings_remove_watched_watch_later_subtitle">終了したら「後で見る」からビデオを取り出します</string>
-    <plurals name="watch_later_watched_removed">
-        <item quantity="other">%d 件の視聴済み動画を削除しました</item>
-    </plurals>
+    <string name="content_settings_remove_watched_watch_later_subtitle">終了したら「後で見る」から動画を取り出します</string>
     <string name="liked_videos_empty_body">お気に入りの動画がここに表示されます</string>
-    <string name="remove_selected_likes_text">彼らは嫌われるでしょう。</string>
+    <string name="remove_selected_likes_text">高評価は取り消されます。</string>
     <string name="removed_from_liked_music">お気に入りの音楽から削除されました</string>
     <string name="liked_video_template">%1$s が好きでした</string>
     <string name="liked_music_empty_body">音楽プレーヤーで気に入った曲がここに表示されます</string>
-    <plurals name="liked_videos_removed">
-        <item quantity="other">高く評価されなかった %d 件の動画</item>
-    </plurals>
     <string name="music_kind_album">アルバム</string>
     <string name="music_kind_saved">ライブラリに保存されました</string>
     <string name="music_playlist_empty_title">このプレイリストは空です</string>
     <string name="music_playlist_empty_body">上部のメニューから曲を追加します</string>
-    <plurals name="songs_removed_from_playlist">
-        <item quantity="other">%d 曲を削除しました</item>
-    </plurals>
-    <plurals name="songs_unliked">
-        <item quantity="other">%d 曲は気に入らなかった</item>
-    </plurals>
     <string name="music_sort_collection">プレイリストの順序</string>
     <string name="music_sort_album_order">アルバムの注文</string>
     <string name="music_sort_recently_liked">最近気に入った</string>
@@ -4260,15 +4050,6 @@
     <string name="music_sort_shortest">短い順</string>
     <string name="music_collection_no_matches">「%1$s」に一致する曲はありません</string>
     <string name="select_songs">曲を選択する</string>
-    <plurals name="music_playlist_imported">
-        <item quantity="other">%1$s、%2$d 曲をインポートしました</item>
-    </plurals>
-    <plurals name="songs_downloading">
-        <item quantity="other">%d 曲をダウンロードしています</item>
-    </plurals>
-    <plurals name="songs_download_queued">
-        <item quantity="other">%d 曲がダウンロード待ちになっています</item>
-    </plurals>
     <string name="songs_download_nothing_new">ここにあるものはすべてすでにダウンロードされているか、利用できません</string>
     <string name="save_as_playlist">再生リストとして保存</string>
     <string name="daily_mix_saved_as_playlist">%1$s をプレイリストに保存しました</string>
@@ -4310,10 +4091,10 @@
     <string name="home_mix_title">ミックス - %1$s</string>
     <string name="library_video_playlists">動画の再生リスト</string>
     <string name="library_music_playlists">音楽プレイリスト</string>
-    <string name="playlists_sort_newest">最新</string>
-    <string name="playlists_sort_oldest">最古の</string>
-    <string name="playlists_sort_name">名前</string>
-    <string name="playlists_sort_custom">カスタムオーダー</string>
+    <string name="playlists_sort_newest">新しい順</string>
+    <string name="playlists_sort_oldest">古い順</string>
+    <string name="playlists_sort_name">名前順</string>
+    <string name="playlists_sort_custom">カスタム</string>
     <string name="playlists_reorder">再生リストを並べ替える</string>
     <string name="playlists_show_list">リストとして表示</string>
     <string name="playlists_show_grid">グリッドとして表示</string>
@@ -4321,7 +4102,7 @@
     <string name="settings_separate_playlists_summary">ライブラリ内の 2 つのエントリとして表示します</string>
     <string name="music_home_your_playlists">あなたのプレイリスト</string>
     <string name="settings_music_normal_speed_title">通常の速度で音楽を再生する</string>
-    <string name="settings_music_normal_speed_summary">ミュージック ビデオは 1x から始まります</string>
+    <string name="settings_music_normal_speed_summary">ミュージックビデオは 1 倍速で再生されます</string>
     <string name="settings_speed_per_channel_title">チャンネルごとに速度を記憶する</string>
     <string name="settings_speed_per_channel_summary">各チャンネルは最後に選択した速度で開始します</string>
     <string name="music_collection_suggestions">提案</string>
@@ -4357,14 +4138,11 @@
     <string name="settings_music_home_sections">セクション</string>
     <string name="settings_library_summary">ライブラリが表示するセクションを選択してください</string>
     <string name="onboarding_step_artists">アーティスト</string>
-    <plurals name="onboarding_ready_artists">
-        <item quantity="other">%d 人のアーティスト</item>
-    </plurals>
     <string name="scrobbling_title">スクロブル</string>
     <string name="scrobbling_summary">聞いたものを Last.fm、Libre.fm、または ListenBrainz に送信します</string>
     <string name="settings_keywords_scrobbling">スクロブル スクロブリング last.fm lastfm libre.fm librefm listenbrainz</string>
     <string name="scrobbling_lastfm">Last.fm</string>
-    <string name="scrobbling_librefm">リブレ.fm</string>
+    <string name="scrobbling_librefm">Libre.fm</string>
     <string name="scrobbling_listenbrainz">ListenBrainz</string>
     <string name="scrobbling_account">アカウント</string>
     <string name="scrobbling_signed_in_as">%1$s としてサインインしています</string>
@@ -4381,9 +4159,6 @@
     <string name="scrobbling_local">このデバイス上のファイルをスクロブルする</string>
     <string name="scrobbling_local_summary">各ファイルのアーティストタグとタイトルタグを使用します</string>
     <string name="scrobbling_send_now">待機中のリッスンを送信する</string>
-    <plurals name="scrobbling_waiting">
-        <item quantity="other">%d 人が待機中</item>
-    </plurals>
     <string name="scrobbling_sign_in_title">%1$s にサインインします</string>
     <string name="scrobbling_user_name">ユーザー名</string>
     <string name="scrobbling_password">パスワード</string>
@@ -4402,16 +4177,13 @@
     <string name="scrobbling_show_secret">見せる</string>
     <string name="scrobbling_hide_secret">隠れる</string>
     <string name="scrobbling_send_likes">愛が好きな曲</string>
-    <string name="scrobbling_send_likes_summary">Last.fm と Libre.fm では、「いいね！」がお気に入りのトラックとして表示されます</string>
+    <string name="scrobbling_send_likes_summary">Last.fm と Libre.fm では、高評価した音楽がお気に入りのトラックとして表示されます</string>
     <string name="scrobbling_import">トップアーティストをインポートする</string>
     <string name="scrobbling_import_summary">よく再生されるアーティストをお気に入りに追加します</string>
     <string name="scrobbling_import_offer_title">%1$s で音楽を形作りませんか?</string>
     <string name="scrobbling_import_offer_body">OpenTube は、過去 1 年間で最も再生されたアーティスト 20 人をお気に入りのアーティストに追加します。後でどれでも削除できます。</string>
     <string name="scrobbling_import_action">インポート</string>
     <string name="scrobbling_import_later">今はしない</string>
-    <plurals name="scrobbling_import_done">
-        <item quantity="other">%d 人のアーティストをお気に入りに追加しました</item>
-    </plurals>
     <string name="scrobbling_import_none">追加する新しいアーティストはありません</string>
     <string name="scrobbling_import_failed">トップアーティストを読み取れませんでした</string>
     <string name="music_home_lastfm_discover">Last.fm で発見する</string>
@@ -4429,4 +4201,175 @@
     <string name="settings_security_summary">アプリのロック</string>
     <string name="settings_keywords_security">アプリのロック、プライバシー、パスワード、PIN、パターン、指紋認証、顔認証、最近のアプリ</string>
     <string name="subscriptions_sort_most_watched">最も多く視聴</string>
+    <string name="chat_replay">チャットのリプレイ</string>
+    <string name="settings_pause_video_muted_title">ミュート時に動画を一時停止</string>
+    <string name="sb_category_hook">フック / あいさつ</string>
+    <string name="sb_category_highlight">ハイライト</string>
+    <string name="sb_action_skip_automatically">自動的にスキップ</string>
+    <string name="sb_action_skip_once">1 回だけ自動的にスキップ</string>
+    <string name="sb_action_skip_once_detail">戻るとスキップボタンが表示されるようになります</string>
+    <string name="sb_action_skip_button">スキップボタンを表示</string>
+    <string name="sb_action_notify">通知</string>
+    <string name="sb_action_with_button_detail">スキップボタンも表示します</string>
+    <string name="sb_action_seek_bar_only">シークバーに表示</string>
+    <string name="sb_action_disable">無効</string>
+    <string name="sb_skip_notice_title">スキップメッセージを表示</string>
+    <plurals name="recap_plays_count">
+        <item quantity="other">%d 回再生</item>
+    </plurals>
+    <plurals name="recap_new_channels">
+        <item quantity="other">%d 件の新しいチャンネル</item>
+    </plurals>
+    <plurals name="recap_new_artists">
+        <item quantity="other">%d 件の新しいアーティスト</item>
+    </plurals>
+    <plurals name="recap_times_count">
+        <item quantity="other">%d 回</item>
+    </plurals>
+    <plurals name="sleep_timer_minutes">
+        <item quantity="other">%1$d分</item>
+    </plurals>
+    <plurals name="widget_playlist_videos">
+        <item quantity="other">%d 本の動画</item>
+    </plurals>
+    <plurals name="recap_videos_count">
+        <item quantity="other">%d 本の動画</item>
+    </plurals>
+    <string name="settings_haptics_ignore_system_title">システム設定を無視</string>
+    <string name="settings_haptics_ignore_system_summary">触感フィードバックがオフの場合でも振動させます</string>
+    <string name="settings_highlight_new_title">新しい設定をハイライト</string>
+    <string name="settings_highlight_new_days_title">次の期間表示</string>
+    <plurals name="settings_highlight_new_days">
+        <item quantity="other">%d日</item>
+    </plurals>
+    <string name="settings_top_bar_profile_title">トップバーにプロファイルを表示</string>
+    <string name="settings_profile_menu_settings_title">プロファイルメニューに設定を隠す</string>
+    <string name="settings_profile_menu_settings_summary">ホームの設定ボタンを隠し、プロファイルボタンから開けるようにします</string>
+    <string name="settings_top_bar_profile_keywords">プロファイル、アバター、アカウント、トップバー、設定アイコン、ギア</string>
+    <string name="settings_top_bar_hide_on_scroll_title">トップバーをスクロール時に隠す</string>
+    <string name="settings_video_card_style_title">カードのスタイル</string>
+    <string name="content_settings_navbar_show_on_search_title">検索画面でナビゲーションバーを表示</string>
+    <string name="content_settings_navbar_show_on_other_pages_title">他のページでナビゲーションバーを表示</string>
+    <string name="translate">翻訳</string>
+    <string name="translate_with">翻訳に使用するサービス</string>
+    <string name="settings_translation_header">翻訳</string>
+    <string name="settings_translate_with">翻訳に使用するサービス</string>
+    <string name="translate_with_app">翻訳アプリ</string>
+    <string name="translate_with_server">あなたのサーバー</string>
+    <string name="translation_server_libretranslate">LibreTranslate</string>
+    <string name="translation_server_url_placeholder">https://translate.example.com</string>
+    <string name="content_settings_comment_gifs_title">コメント内のGIF</string>
+    <string name="content_settings_comment_gifs_wifi_title">Wi-Fi でのみGIFを表示</string>
+    <string name="settings_quality_remember">動画の画質を保存</string>
+    <plurals name="liked_videos_removed">
+        <item quantity="other">%d 本のビデオから高評価を取り消しました</item>
+    </plurals>
+    <string name="recent_searches_show_all">すべて表示</string>
+    <string name="group_show_in_all">すべてに表示</string>
+    <string name="settings_classic_loader_title">クラシックなローディングインジケーター</string>
+    <string name="settings_classic_loader_keywords">ローダー、スピナー、進行状況、円、読み込みアニメーション</string>
+    <string name="settings_quality_lower_when_small">ミニプレイヤー・ピクチャーインピクチャーでは低画質</string>
+    <string name="quality_auto_with_resolution">自動 (%1$s)</string>
+    <string name="export_playlists_title">再生リスト</string>
+    <string name="export_playlists_desc">再生リスト、後で見る、高評価した動画や保存したショート動画などをまとめ、Flowが認識できるデータにします</string>
+    <string name="lyrics_glow_bright">発光</string>
+    <string name="lyrics_on_lock_screen">ロック画面での歌詞</string>
+    <string name="lyrics_animation_calm_detail">塗りつぶす、動かさない</string>
+    <string name="lyrics_animation_classic_detail">再生した単語ごとに上に移動させる</string>
+    <string name="subscriptions_unpin_channel">ピン留めを解除</string>
+    <string name="subscriptions_open_channel">チャンネルを開く</string>
+    <string name="subscriptions_pinned_section">ピン留め済み</string>
+    <string name="auto_group_music_playlists">音楽プレイリスト</string>
+    <plurals name="download_all_confirmation">
+        <item quantity="other">すべての %1$d 動画をダウンロードしますか？これにより、より多くのストレージ容量が使用される可能性があります。</item>
+    </plurals>
+    <string name="lyrics_romanization_only">ローマ字字幕のみ</string>
+    <string name="lyrics_romanization_only_summary">元の字幕をラテン文字で置き換える</string>
+    <string name="lyrics_background">背景</string>
+    <string name="lyrics_background_solid">単色</string>
+    <string name="lyrics_background_moving_detail">曲の再生中の柔らかい色</string>
+    <string name="lyrics_blur_other_lines_summary">歌詞の全ての行をぼかさない</string>
+    <string name="lyrics_animation">歌詞アニメーション</string>
+    <string name="lyrics_animation_summary">再生中の同期歌詞の動き</string>
+    <string name="lyrics_animation_cadence">リズム</string>
+    <string name="lyrics_animation_cadence_detail">再生中に文字を浮かび上がらせる</string>
+    <string name="lyrics_animation_classic">クラシック</string>
+    <string name="lyrics_glow_off">オフ</string>
+    <string name="lyrics_glow_soft">ソフト</string>
+    <string name="lyrics_glow_normal">ノーマル</string>
+    <string name="lyrics_on_lock_screen_summary">現在の行を曲のタイトルとして表示し、他のアプリにも表示する</string>
+    <string name="lyrics_on_lock_screen_timing">ロック画面の歌詞のタイミング</string>
+    <string name="lyrics_in_mini_player">ミニプレイヤーでの歌詞</string>
+    <string name="player_appearance_lyrics_on_cover_subtitle">歌詞ボタンを押したときにシートではなくプレーヤーに歌詞を表示する</string>
+    <string name="lyrics_sponsorblock_timing">ミュージックビデオに歌詞を合わせる</string>
+    <string name="lyrics_sponsorblock_timing_summary">スポンサーブロックで音楽のない部分をスキップする</string>
+    <string name="lyrics_on_demand">開いたときのみ歌詞を読み込む</string>
+    <string name="lyrics_on_demand_summary">プレーヤーまたはその歌詞を開いたときにそれらを検索する</string>
+    <string name="settings_keywords_lyrics_on_demand">プライバシー、ネットワーク、背景、データ</string>
+    <string name="lyrics_timing_on_time">変更なし</string>
+    <string name="lyrics_timing_earlier">%1$s 秒前</string>
+    <string name="lyrics_timing_later">%1$s 秒後</string>
+    <string name="player_appearance_video_artwork_colors_title">サムネイルからの色</string>
+    <string name="player_appearance_split_transport_title">分割ボタン</string>
+    <string name="settings_section_music_mini_player">音楽のミニプレイヤー</string>
+    <string name="player_appearance_mini_cover_title">ミニプレイヤーのカバー画像</string>
+    <string name="player_appearance_mini_cover_subtitle">ミニプレイヤーでのカバー画像の形状</string>
+    <string name="player_appearance_mini_cover_morphing">モーフィング</string>
+    <string name="player_appearance_mini_cover_circle">丸</string>
+    <string name="player_appearance_mini_cover_motion_on_play">再生中</string>
+    <string name="player_appearance_mini_cover_motion_always">常に</string>
+    <string name="cover_shape_square">正方形</string>
+    <string name="cover_shape_arch">アーチ</string>
+    <string name="cover_shape_fan">ファン</string>
+    <string name="cover_shape_arrow">矢印</string>
+    <string name="cover_shape_semi_circle">半円</string>
+    <string name="cover_shape_oval">楕円</string>
+    <string name="cover_shape_pill">錠剤</string>
+    <string name="cover_shape_triangle">三角形</string>
+    <string name="cover_shape_clam_shell">クラムシェル</string>
+    <string name="cover_shape_pentagon">ペンタゴン</string>
+    <string name="cover_shape_cookie_4">クッキー4</string>
+    <string name="cover_shape_cookie_6">クッキー6</string>
+    <string name="cover_shape_cookie_7">クッキー7</string>
+    <string name="cover_shape_cookie_9">クッキー9</string>
+    <string name="cover_shape_cookie_12">クッキー12</string>
+    <string name="cover_shape_ghostish">ゴースト</string>
+    <string name="cover_shape_clover_4">クローバー4</string>
+    <string name="cover_shape_clover_8">クローバー8</string>
+    <string name="cover_shape_burst">バースト</string>
+    <string name="cover_shape_flower">フラワー</string>
+    <string name="cover_shape_pixel_circle">ピクセルサークル</string>
+    <string name="cover_shape_pixel_triangle">ピクセル三角形</string>
+    <string name="cover_shape_heart">ハート</string>
+    <string name="player_appearance_cover_shapes_title">カバー形状</string>
+    <string name="profiles_delete_main">メインのプロファイルは削除できません</string>
+    <string name="profiles_delete_running">このプロファイルを削除するには他のプロファイルに変更してください</string>
+    <string name="settings_loading_animation_title">読み込みアニメーション</string>
+    <string name="settings_marquee_title">スクロールテキスト</string>
+    <string name="nav_local_media">ローカル</string>
+    <string name="settings_local_media_nav_tab_title">ナビゲーションの「ローカル」タブ</string>
+    <string name="settings_local_media_nav_tab_subtitle">ナビゲーションバーにローカルメディアのタブを追加します</string>
+    <string name="player_appearance_lyric_line_title">歌詞ライン</string>
+    <string name="player_settings_stable_volume">一定音量</string>
+    <string name="player_settings_stable_volume_unavailable">この動画では利用できません</string>
+    <string name="player_settings_seek_indicator">シークインジケーター</string>
+    <string name="player_settings_seek_indicator_summary">ダブルタップシークの表示方法</string>
+    <string name="settings_quality_metered_wifi">従量制 Wi-Fi にはモバイルデータ品質を使用</string>
+    <string name="settings_quality_limit_frame_rate">30 FPSに制限</string>
+    <string name="content_settings_hide_members_only_title">メンバー限定動画を非表示</string>
+    <string name="content_settings_hide_members_only_subtitle">検索、チャンネル、ホームとおすすめ動画で非表示にします</string>
+    <string name="content_settings_feed_autoplay_title">フィードで自動再生</string>
+    <string name="content_settings_feed_autoplay_off">オフ</string>
+    <string name="content_settings_feed_autoplay_wifi">Wi-Fi のみ</string>
+    <string name="content_settings_feed_autoplay_always">オン</string>
+    <string name="content_settings_home_new_videos_title">「新しい動画」ボタン</string>
+    <string name="content_settings_home_new_videos_subtitle">新しいフィードが準備できたときに表示されます</string>
+    <string name="content_settings_subs_show_upcoming_title">公開予定の動画</string>
+    <string name="content_settings_subs_show_upcoming_subtitle">プレミア公開の動画とスケジュールされたライブ配信</string>
+    <string name="content_settings_subs_refresh_when_opened_title">メニューを開いたときに再読み込み</string>
+    <string name="content_settings_hide_watched_suggestions_title">視聴した動画をおすすめに表示しない</string>
+    <string name="content_settings_count_imported_watched_title">インポートされた履歴を視聴済みとする</string>
+    <string name="sb_action_jump_button">ジャンプ(スキップ)ボタンを表示</string>
+    <string name="sb_jump_to_highlight">ハイライトまでスキップ</string>
+    <string name="sb_action_jump_button_detail">動画の開始から10秒間表示します</string>
 </resources>

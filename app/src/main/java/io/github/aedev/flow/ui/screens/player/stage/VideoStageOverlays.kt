@@ -39,7 +39,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.components.videoplayer.UpcomingVideoOverlay
-import io.github.aedev.flow.ui.components.videoplayer.gesture.PlayerSpeedBoost
 import io.github.aedev.flow.ui.components.videoplayer.overlay.PaidPromotionChip
 import io.github.aedev.flow.ui.components.videoplayer.overlay.PlayerGestureOverlays
 import io.github.aedev.flow.ui.components.videoplayer.overlay.cutoutTopInset
@@ -68,11 +67,9 @@ internal fun BoxScope.VideoStageOverlays(session: VideoPlayerStageSession) {
         style = prefs.gestureOverlayStyle,
         seekZoneFraction = prefs.doubleTapSeekZone.sideFraction,
         speedSwipeSide = prefs.speedSwipeSide,
-        speedBoostSpeed =
-            PlayerSpeedBoost.boostedPlaybackSpeed(
-                currentSpeed = screenState.normalSpeed,
-                targetSpeed = prefs.longPressPlaybackSpeed,
-            ),
+        seekIndicatorStyle = prefs.seekIndicatorStyle,
+        storyboard = playerUiState.storyboard,
+        speedBoostSpeed = { screenState.boostSpeed },
     )
 
     AnimatedVisibility(
@@ -93,7 +90,13 @@ internal fun BoxScope.VideoStageOverlays(session: VideoPlayerStageSession) {
             shape = CircleShape,
         ) {
             Text(
-                text = String.format(Locale.US, "%.1fx", screenState.zoomScale),
+                text =
+                    screenState.zoomIndicatorLabel?.let { stringResource(it) }
+                        ?: if (screenState.isZoomAtFill && screenState.zoomScale > 1.02f) {
+                            stringResource(R.string.player_zoomed_to_fill)
+                        } else {
+                            String.format(Locale.US, "%.1fx", screenState.zoomScale)
+                        },
                 style = MaterialTheme.typography.labelLarge,
                 color = PlayerScrimContent,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),

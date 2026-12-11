@@ -1,6 +1,7 @@
 package io.github.aedev.flow.ui.screens.player.state
 
 import com.google.common.truth.Truth.assertThat
+import io.github.aedev.flow.R
 import org.junit.Test
 
 class PlayerResizeModeTest {
@@ -11,7 +12,8 @@ class PlayerResizeModeTest {
         zoomToFill: Boolean = true,
         videoAspectRatio: Float = 16f / 9f,
         portraitLayout: Boolean = false,
-    ) = effectiveResizeMode(isFullscreen, spherical, override, zoomToFill, videoAspectRatio, portraitLayout)
+        croppedByPanel: Boolean = false,
+    ) = effectiveResizeMode(isFullscreen, spherical, override, zoomToFill, videoAspectRatio, portraitLayout, croppedByPanel)
 
     @Test
     fun `the page player always fits, whatever the button or the setting say`() {
@@ -56,5 +58,55 @@ class PlayerResizeModeTest {
         assertThat(PlayerResizeMode.next(PlayerResizeMode.FIT)).isEqualTo(PlayerResizeMode.FILL)
         assertThat(PlayerResizeMode.next(PlayerResizeMode.FILL)).isEqualTo(PlayerResizeMode.ZOOM)
         assertThat(PlayerResizeMode.next(PlayerResizeMode.ZOOM)).isEqualTo(PlayerResizeMode.FIT)
+    }
+
+    @Test
+    fun `a page player a panel holds short crops to fill`() {
+        assertThat(mode(isFullscreen = false, croppedByPanel = true)).isEqualTo(PlayerResizeMode.ZOOM)
+    }
+
+    @Test
+    fun `a panel never crops the 360 view or changes fullscreen`() {
+        assertThat(mode(isFullscreen = false, spherical = true, croppedByPanel = true)).isEqualTo(PlayerResizeMode.FIT)
+        assertThat(mode(zoomToFill = false, croppedByPanel = true)).isEqualTo(PlayerResizeMode.FIT)
+    }
+
+    @Test
+    fun `releasing a pinch-out on the fill detent of a fitted picture zooms to fill`() {
+        assertThat(pinchResizeTarget(PlayerResizeMode.FIT, scale = 1f, spanRatio = 1.3f, inFillDetent = true))
+            .isEqualTo(PlayerResizeMode.ZOOM)
+        assertThat(pinchResizeTarget(PlayerResizeMode.FIT, scale = 1f, spanRatio = 1.6f, inFillDetent = false)).isNull()
+    }
+
+    @Test
+    fun `a pinch-in at rest on a zoomed or stretched picture goes back to fit`() {
+        assertThat(pinchResizeTarget(PlayerResizeMode.ZOOM, scale = 1f, spanRatio = 0.8f, inFillDetent = false))
+            .isEqualTo(PlayerResizeMode.FIT)
+        assertThat(pinchResizeTarget(PlayerResizeMode.FILL, scale = 1f, spanRatio = 0.8f, inFillDetent = false))
+            .isEqualTo(PlayerResizeMode.FIT)
+    }
+
+    @Test
+    fun `a pinch-in that has not closed past the threshold changes nothing`() {
+        assertThat(pinchResizeTarget(PlayerResizeMode.ZOOM, scale = 1f, spanRatio = 0.9f, inFillDetent = false)).isNull()
+        assertThat(pinchResizeTarget(PlayerResizeMode.ZOOM, scale = 1f, spanRatio = PINCH_TO_FIT_SPAN, inFillDetent = false)).isNull()
+    }
+
+    @Test
+    fun `a pinch-in on a fitted picture is only a zoom`() {
+        assertThat(pinchResizeTarget(PlayerResizeMode.FIT, scale = 1f, spanRatio = 0.5f, inFillDetent = false)).isNull()
+    }
+
+    @Test
+    fun `a pinch-in from further zoomed in only zooms out`() {
+        assertThat(pinchResizeTarget(PlayerResizeMode.ZOOM, scale = 2f, spanRatio = 0.5f, inFillDetent = false)).isNull()
+        assertThat(pinchResizeTarget(PlayerResizeMode.FILL, scale = 1.5f, spanRatio = 0.5f, inFillDetent = false)).isNull()
+    }
+
+    @Test
+    fun `each mode is named by its own label`() {
+        assertThat(resizeModeLabel(PlayerResizeMode.FIT)).isEqualTo(R.string.resize_fit)
+        assertThat(resizeModeLabel(PlayerResizeMode.FILL)).isEqualTo(R.string.resize_fill)
+        assertThat(resizeModeLabel(PlayerResizeMode.ZOOM)).isEqualTo(R.string.resize_zoom)
     }
 }

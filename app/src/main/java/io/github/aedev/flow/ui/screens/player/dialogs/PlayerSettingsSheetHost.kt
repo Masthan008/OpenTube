@@ -21,16 +21,21 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.DEFAULT_SPHERICAL_DRAG_SPEED
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.player.EnhancedPlayerManager
+import io.github.aedev.flow.player.GlobalPlayerState
 import io.github.aedev.flow.player.PictureInPictureHelper
 import io.github.aedev.flow.player.dlna.DlnaCastManager
 import io.github.aedev.flow.player.state.EnhancedPlayerState
 import io.github.aedev.flow.ui.components.videoplayer.settings.SettingsMenuDialog
 import io.github.aedev.flow.ui.screens.player.VideoPlayerViewModel
 import io.github.aedev.flow.ui.screens.player.saveChosenPlaybackSpeed
+import io.github.aedev.flow.ui.screens.player.saveVideoFrame
+import io.github.aedev.flow.ui.screens.player.state.PlayerResizeMode
 import io.github.aedev.flow.ui.screens.player.state.PlayerScreenState
 import io.github.aedev.flow.ui.screens.player.state.PlayerSheet
 import io.github.aedev.flow.ui.screens.player.state.SubtitleSelection
 import io.github.aedev.flow.ui.screens.player.state.VideoPlayerUiState
+import io.github.aedev.flow.ui.screens.player.state.canStreamLocalCopyOnline
+import io.github.aedev.flow.utils.NetworkState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -69,6 +74,7 @@ internal fun PlayerSettingsSheetHost(
     val sphericalMotion by playerPreferences.sphericalMotionEnabled.collectAsState(initial = true)
     val sphericalDragSpeed by playerPreferences.sphericalDragSpeed.collectAsState(initial = DEFAULT_SPHERICAL_DRAG_SPEED)
     val videoNotesEnabled by viewModel.videoNotesEnabled.collectAsState()
+    val soundOnly by GlobalPlayerState.isVideoSoundOnly.collectAsState()
     val subtitleFilePicker =
         rememberLauncherForActivityResult(OpenSubtitleFile()) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
@@ -82,11 +88,13 @@ internal fun PlayerSettingsSheetHost(
     SettingsMenuDialog(
         playerState = playerState,
         autoplayEnabled = uiState.autoplayEnabled,
+        highFrameRateHidden = uiState.highFrameRateHidden,
         subtitlesEnabled = playerState.selectedSubtitleUrl != null,
         initialPage = screenState.settingsPage,
         onDismiss = onDismiss,
         onQualitySelected = { option ->
             EnhancedPlayerManager.getInstance().switchQuality(option)
+            scope.launch { playerPreferences.rememberPickedQuality(option.height, NetworkState.isOnWifi(context)) }
         },
         onAudioTrackSelected = { index ->
             EnhancedPlayerManager.getInstance().switchAudioTrack(index)
@@ -131,6 +139,7 @@ internal fun PlayerSettingsSheetHost(
         onAutoplayToggle = { viewModel.toggleAutoplay(it) },
         onSkipSilenceToggle = { viewModel.toggleSkipSilence(it) },
         onVolumeNormalizationToggle = { viewModel.toggleVolumeNormalization(it) },
+        onStableVolumeToggle = { scope.launch { playerPreferences.setVideoStableVolume(it) } },
         subtitleStyle = screenState.subtitleStyle,
         onSubtitleStyleChange = { style ->
             screenState.subtitleStyle = style
@@ -141,6 +150,9 @@ internal fun PlayerSettingsSheetHost(
         onAmbientModeToggle = { scope.launch { playerPreferences.setVideoAmbientModeEnabled(it) } },
         ambientGlowEnabled = ambientGlowEnabled,
         onAmbientGlowToggle = { scope.launch { playerPreferences.setVideoAmbientGlowEnabled(it) } },
+        zoomToFillEnabled =
+            (screenState.resizeModeOnScreen == PlayerResizeMode.ZOOM).takeIf { screenState.isFullscreen && !playerState.showsSpherical },
+        onZoomToFillToggle = { zoom -> screenState.resizeModeOverride = if (zoom) PlayerResizeMode.ZOOM else PlayerResizeMode.FIT },
         sphericalViewEnabled = playerState.showsSpherical,
         onSphericalViewToggle = playerManager::setSphericalView,
         sphericalMotionEnabled = sphericalMotion.takeIf { playerState.showsSpherical },
@@ -170,10 +182,14 @@ internal fun PlayerSettingsSheetHost(
         onSponsorBlockToggle = playerManager::setSponsorBlockOffForVideo,
         notePositionMs = screenState.currentPosition.takeIf { videoNotesEnabled && !playerState.isLive },
         onAddNote = { screenState.open(PlayerSheet.Note) },
+        onSaveFrame =
+            { scope.saveVideoFrame(context, screenState.videoFrames, uiState.cachedVideo?.title) }
+                .takeIf { !playerState.showsSpherical && !soundOnly },
         expandedHeight = expandedHeight,
         collapsedHeight = collapsedHeight,
         enableVerticalDismiss = !asSidePanel,
         useGroupedQualitySelector = groupedQualitySelectorEnabled,
+        onStreamOnline = viewModel::streamOnline.takeIf { uiState.canStreamLocalCopyOnline(NetworkState.isOnline(context)) },
         onSheetProgressChange = onSheetProgressChange,
         modifier = if (asSidePanel) Modifier.fillMaxSize() else Modifier,
     )

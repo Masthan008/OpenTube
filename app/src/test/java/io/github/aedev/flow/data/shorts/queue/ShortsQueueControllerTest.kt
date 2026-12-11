@@ -324,6 +324,37 @@ class ShortsQueueControllerTest {
         }
 
     @Test
+    fun `an undone removal puts the short back on screen`() =
+        runTest {
+            val controller = ShortsQueueController(FakeLoader(listOf(shorts("a", "b", "c"))))
+            controller.loadInitial(null)
+            controller.setCurrentIndex(1)
+            val removed = controller.currentItem!!
+
+            controller.remove("b")
+            val change = controller.restore(removed, 1)
+
+            assertEquals(ShortsQueueChange.CurrentItemChanged, change)
+            assertEquals(listOf("a", "b", "c"), ids(controller))
+            assertEquals("b", controller.currentItem?.id)
+        }
+
+    @Test
+    fun `restoring a short above the cursor keeps the one on screen`() =
+        runTest {
+            val controller = ShortsQueueController(FakeLoader(listOf(shorts("a", "b", "c"))))
+            controller.loadInitial(null)
+            controller.setCurrentIndex(2)
+            val removed = controller.items.value.first()
+
+            controller.remove("a")
+            val change = controller.restore(removed, 0)
+
+            assertEquals(ShortsQueueChange.ListOnly, change)
+            assertEquals("c", controller.currentItem?.id)
+        }
+
+    @Test
     fun `a removed short does not come back on the next append`() =
         runTest {
             val primary = FakeLoader(listOf(shorts("a", "b"), shorts("b", "c")))
@@ -491,5 +522,55 @@ class ShortsQueueControllerTest {
             assertEquals(3, loader.moreCalls)
             assertEquals(0, controller.currentIndex.value)
             assertEquals(listOf("zzz", "a", "b", "c", "d"), ids(controller))
+        }
+
+    private class LeadingLoader(
+        private val page: List<ShortVideo>,
+    ) : ShortsQueueLoader {
+        override val leadsWithStart = true
+
+        override suspend fun initial() = ShortsQueuePage(items = page, cursor = null, exhausted = true)
+
+        override suspend fun more(cursor: String?) = ShortsQueuePage(emptyList(), exhausted = true)
+    }
+
+    @Test
+    fun `a loader that leads with the start opens on it before the page`() =
+        runTest {
+            val controller = ShortsQueueController(primary = LeadingLoader(shorts("tapped", "a", "b")))
+
+            assertTrue(controller.openOnStartEarly("tapped"))
+            assertEquals(listOf("tapped"), ids(controller))
+
+            controller.loadInitial("tapped")
+            assertEquals(listOf("tapped", "a", "b"), ids(controller))
+            assertEquals(0, controller.currentIndex.value)
+        }
+
+    @Test
+    fun `a title learned before the page survives the bare copy in it`() =
+        runTest {
+            val bare = ShortVideo(id = "tapped", thumbnailUrl = "", timestamp = 0L)
+            val controller = ShortsQueueController(primary = LeadingLoader(listOf(bare) + shorts("a")))
+            controller.openOnStartEarly("tapped")
+            controller.applyEnrichment(listOf(short("tapped")))
+
+            controller.loadInitial("tapped")
+
+            assertEquals(
+                "t-tapped",
+                controller.items.value
+                    .first()
+                    .title,
+            )
+        }
+
+    @Test
+    fun `a loader that keeps its own order never opens early`() =
+        runTest {
+            val controller = ShortsQueueController(primary = FakeLoader(listOf(shorts("a", "tapped"))))
+
+            assertFalse(controller.openOnStartEarly("tapped"))
+            assertTrue(controller.items.value.isEmpty())
         }
 }

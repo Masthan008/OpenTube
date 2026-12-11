@@ -25,6 +25,7 @@ import io.github.aedev.flow.applock.hideFromRecentsWhenAsked
 import io.github.aedev.flow.data.contentfilter.aislist.AiListRepository
 import io.github.aedev.flow.data.local.AppFontPreferences
 import io.github.aedev.flow.data.local.LocalDataManager
+import io.github.aedev.flow.data.local.WatchProgressStore
 import io.github.aedev.flow.data.playlist.PlaylistTransfer
 import io.github.aedev.flow.data.recommendation.FlowNeuroEngine
 import io.github.aedev.flow.data.repository.DeArrowRepository
@@ -76,6 +77,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var aiList: AiListRepository
+
+    @Inject
+    lateinit var watchProgress: WatchProgressStore
 
     @Inject
     lateinit var textTranslator: TextTranslator
@@ -224,6 +228,7 @@ class MainActivity : ComponentActivity() {
                     originalTitles = originalTitles,
                     deArrow = deArrow,
                     aiList = aiList,
+                    watchProgress = watchProgress,
                     appIconController = appIconController,
                     appLock = appLock,
                     onUiRoot = { cachedAppUiRoot = it },
@@ -496,6 +501,10 @@ class MainActivity : ComponentActivity() {
             io.github.aedev.flow.player.shorts.ShortsPlayerPool
                 .getInstance()
         if (!shortsPool.isPlaying()) return
+        if (PictureInPictureHelper.systemEntersPipOnLeave()) {
+            pendingAutoPip = true
+            return
+        }
         enterPlayerPictureInPictureMode(
             aspectRatio = shortsPool.activeVideoAspectRatio() ?: PORTRAIT_REEL_ASPECT_RATIO,
             isPlaying = true,
@@ -505,7 +514,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        FlowCrashHandler.recordPhase("memory", "MainActivity.onTrimMemory level=$level")
         videoPlayerManager.get().handleMemoryPressure(
             trimLevel = level,
             videoVisible = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || isInPictureInPictureMode,

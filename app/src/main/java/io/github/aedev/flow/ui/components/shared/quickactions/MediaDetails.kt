@@ -31,6 +31,7 @@ import io.github.aedev.flow.innertube.models.MediaInfo
 import io.github.aedev.flow.ui.components.shared.FlowLoadingIndicator
 import io.github.aedev.flow.ui.components.shared.FlowNavRow
 import io.github.aedev.flow.ui.components.shared.rememberDateDisplaySettings
+import io.github.aedev.flow.ui.components.shared.rememberDateLabels
 import io.github.aedev.flow.utils.DateContext
 import io.github.aedev.flow.utils.formatDuration
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -145,10 +146,11 @@ private fun mediaDetailLines(
 ): List<Pair<String, String>> {
     val context = LocalContext.current
     val dateSettings = rememberDateDisplaySettings()
+    val dateLabels = rememberDateLabels()
     val numbers = NumberFormat.getIntegerInstance()
     val info = state.info
     val lines = mutableListOf<Pair<String, String?>>()
-    lines += stringResource(R.string.title_label) to (info?.title ?: subject.title)
+    lines += stringResource(R.string.title_label) to detailsTitle(subject.title, info?.title)
     lines += stringResource(R.string.details_why_shown) to subject.whyShown
     lines += stringResource(R.string.artist_label) to (info?.author ?: subject.author)
     lines += stringResource(R.string.album_label) to subject.album?.takeIf { it.isNotBlank() }
@@ -159,11 +161,12 @@ private fun mediaDetailLines(
     lines += stringResource(R.string.duration) to state.durationSeconds?.let { formatDuration(it) }
     lines += stringResource(R.string.uploaded) to
         (
-            info?.uploadDate?.let { dateSettings.format(it, DateContext.WATCH) }
+            info?.uploadDate?.let { dateSettings.format(it, DateContext.WATCH, dateLabels) }
                 ?: subject.uploadDate?.takeIf { it.isNotBlank() }?.let {
                     dateSettings.format(
                         it,
                         DateContext.WATCH,
+                        dateLabels,
                         subject.timestamp ?: 0L,
                         subject.timestampIsExact,
                     )
@@ -182,3 +185,13 @@ private fun mediaDetailLines(
     lines += stringResource(R.string.file_size) to info?.contentLength?.toLongOrNull()?.let { Formatter.formatShortFileSize(context, it) }
     return lines.mapNotNull { (label, value) -> value?.takeIf { it.isNotBlank() }?.let { label to it } }
 }
+
+/**
+ * The title Details lists: the one the menu was opened with, which already follows Original titles,
+ * over the watch page's, which YouTube translates into the app language (#2676). A shared link opens
+ * Details before its title is known, so the watch page's fills that gap.
+ */
+internal fun detailsTitle(
+    subjectTitle: String,
+    infoTitle: String?,
+): String? = subjectTitle.ifBlank { null } ?: infoTitle

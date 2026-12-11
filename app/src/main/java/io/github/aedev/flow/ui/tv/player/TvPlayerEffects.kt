@@ -1,6 +1,7 @@
 package io.github.aedev.flow.ui.tv.player
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,12 +12,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.ui.screens.player.VideoPlayerViewModel
 import io.github.aedev.flow.ui.screens.player.state.PlayerScreenState
 import io.github.aedev.flow.ui.screens.player.state.PlayerSheet
 import io.github.aedev.flow.ui.tv.player.state.TvOverlayMode
 import io.github.aedev.flow.ui.tv.player.state.TvOverlayState
 import io.github.aedev.flow.ui.tv.player.state.TvPlayerOverlayController
+import io.github.aedev.flow.ui.tv.player.state.TvScrubController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 
@@ -39,13 +42,14 @@ internal fun TvOverlayAutoHideEffect(
 }
 
 /**
- * Puts focus where the overlay mode calls for: the player itself while the controls are hidden, so the
- * D-pad reaches playback, and [transportTarget] as they appear. A panel moves focus on its own.
+ * Puts focus where the overlay mode calls for: [hiddenTarget] while the controls are hidden (the player
+ * itself, so the D-pad reaches playback, or a load error's buttons), and [transportTarget] as they
+ * appear. A panel moves focus on its own.
  */
 @Composable
 internal fun TvOverlayFocusEffect(
     mode: TvOverlayMode,
-    rootFocusRequester: FocusRequester,
+    hiddenTarget: () -> FocusRequester,
     transportTarget: () -> FocusRequester,
     onHidden: () -> Unit,
 ) {
@@ -53,7 +57,7 @@ internal fun TvOverlayFocusEffect(
         when (mode) {
             TvOverlayMode.HIDDEN -> {
                 onHidden()
-                rootFocusRequester.requestFocus()
+                hiddenTarget().requestFocus()
             }
 
             TvOverlayMode.TRANSPORT -> {
@@ -92,5 +96,82 @@ internal fun TvPlayerSheetEffects(
         combine(lifecycle.currentStateFlow, snapshotFlow { screenState.activeSheet is PlayerSheet.LiveChat }) { state, shown ->
             shown && state.isAtLeast(Lifecycle.State.RESUMED)
         }.collect(viewModel::setLiveChatPanelVisible)
+    }
+}
+
+/**
+ * Loads the page of whatever the player moves on to, as the phone does: a queued video started
+ * without its streams waits for this load, and title, chapters and related follow it. Unlike the
+ * phone's sync it doesn't wait out a restored last session, which TV never shows.
+ */
+@Composable
+internal fun TvPageSyncEffect(
+    video: Video,
+    viewModel: VideoPlayerViewModel,
+) {
+    LaunchedEffect(video.id) { viewModel.syncWithCurrentPlayerVideo(video) }
+}
+
+internal class TvPlayerFocusRequesters(
+    val root: FocusRequester,
+    val upNext: FocusRequester,
+    val countdown: FocusRequester,
+    val error: FocusRequester,
+)
+
+/** Moves the remote's focus to whatever just appeared: a new video, the Up Next row, the countdown or an error. */
+@Composable
+internal fun TvPlayerFocusRequests(
+    videoId: String,
+    upNextShown: Boolean,
+    countdownActive: Boolean,
+    errorShown: Boolean,
+    overlayMode: () -> TvOverlayMode,
+    focus: TvPlayerFocusRequesters,
+    onErrorShown: () -> Unit,
+) {
+    LaunchedEffect(videoId) {
+        focus.root.requestFocus()
+    }
+    LaunchedEffect(upNextShown) {
+        if (upNextShown && overlayMode() == TvOverlayMode.TRANSPORT) focus.upNext.requestFocus()
+    }
+    LaunchedEffect(countdownActive) {
+        if (countdownActive) focus.countdown.requestFocus()
+    }
+    LaunchedEffect(errorShown) {
+        if (errorShown) {
+            onErrorShown()
+            focus.error.requestFocus()
+        } else {
+            focus.root.requestFocus()
+        }
+    }
+}
+
+/** Back cancels a scrub first, then closes an open panel, then hides the controls, and only then leaves. */
+@Composable
+internal fun TvPlayerBackHandler(
+    scrubController: TvScrubController,
+    overlayController: TvPlayerOverlayController,
+    onScrubCancelled: () -> Unit,
+    onClosePanel: () -> Unit,
+    onClose: () -> Unit,
+) {
+    BackHandler {
+        when {
+            scrubController.current.isScrubbing -> {
+                scrubController.cancel()
+                onScrubCancelled()
+            }
+
+            overlayController.state.value.mode == TvOverlayMode.PANEL -> {
+                onClosePanel()
+            }
+
+            !overlayController.onBack() -> {
+                onClose()
+            }
+        }
     }
 }

@@ -6,7 +6,7 @@
     <string name="subscriptions_sort_default">Mặc định</string>
     <string name="subscriptions_sort_name">Tên (A–Z)</string>
     <string name="subscriptions_sort_recent">Cập nhật gần đây</string>
-    <string name="top_bar_subscriptions_title">Kênh đăng ký</string>
+    <string name="top_bar_subscriptions_title">Đăng kí</string>
     <string name="view_all_button_label">Tất cả</string>
     <string name="subscribed">Đã đăng ký</string>
     <string name="no_subscriptions_yet">Chưa có kênh nào</string>
@@ -68,7 +68,7 @@
     <string name="liked_music">Nhạc đã thích</string>
     <string name="liked_videos">Đã thích</string>
     <string name="share_song">Chia sẻ bài hát</string>
-    <string name="empty_liked">Chưa có lượt thích</string>
+    <string name="empty_liked">Không có nội dung đã thích</string>
     <string name="empty_liked_body">Nội dung bạn thích sẽ xuất hiện tại đây</string>
     <string name="empty_liked_videos">Chưa có video đã thích</string>
     <string name="empty_liked_music">Chưa có nhạc đã thích</string>
@@ -248,7 +248,7 @@
     <string name="nav_home">Trang chủ</string>
     <string name="nav_shorts">Shorts</string>
     <string name="nav_music">Nhạc</string>
-    <string name="nav_subs">Đăng ký</string>
+    <string name="nav_subs">Kênh</string>
     <string name="nav_library">Thư viện</string>
     <string name="notifications">Thông báo</string>
     <string name="search">Tìm kiếm</string>
@@ -649,7 +649,7 @@
     <string name="theme_name_classic_dark">Mặc định của OpenTube</string>
     <string name="theme_desc_classic_dark">Bảng màu gốc của OpenTube với điểm nhấn đỏ YouTube.</string>
     <string name="theme_name_true_black">Đen tuyệt đối</string>
-    <string name="theme_desc_true_black">Đen thuần cho màn hình OLED</string>
+    <string name="theme_desc_true_black">OLED thuần</string>
     <string name="theme_name_monochrome">Đơn sắc</string>
     <string name="theme_desc_monochrome">Bảng màu trung tính, không gây xao nhãng, rõ ràng tối đa.</string>
     <string name="theme_name_custom">Tùy chỉnh</string>
@@ -1145,7 +1145,7 @@
     <string name="download_settings_title">Cài đặt tải xuống</string>
     <string name="permissions_header">Quyền</string>
     <string name="files_access_title">Truy cập tệp</string>
-    <string name="files_access_granted_subtitle">Đã cấp quyền</string>
+    <string name="files_access_granted_subtitle">Đã cấp quyền – tải xuống xuất hiện ngay</string>
     <string name="files_access_denied_subtitle">Chạm để cho phép, mọi nội dung tải xuống đều được liệt kê</string>
     <string name="media_access_title">Quyền truy cập ảnh &amp; video</string>
     <string name="media_access_granted_subtitle">Đã cấp</string>
@@ -5091,4 +5091,24 @@
     <string name="ai_report_rejected">AiSList đã từ chối báo cáo</string>
     <string name="ai_report_failed">Báo cáo thất bại, hãy kiểm tra kết nối của bạn</string>
     <string name="lyrics_repeat_count">(×%1$d)</string>
+    <string name="mini_player_action_open">Mở trình phát</string>
+    <string name="mini_player_action_larger">Phóng to</string>
+    <string name="mini_player_action_smaller">Thu nhỏ</string>
+    <string name="mini_player_action_next_corner">Chuyển sang góc tiếp theo</string>
+    <string name="mini_player_action_tuck">Ẩn sang mép màn hình</string>
+    <string name="newpipe_extractor_credit">Nơi OpenTube bắt đầu phát triển tính năng trích xuất dữ liệu YouTube</string>
+    <string name="player_zoomed_to_fill">Đã phóng to để lấp đầy màn hình</string>
+    <string name="player_seek_release_to_cancel">Thả ra để hủy</string>
+    <string name="error_members_only">Video chỉ dành cho hội viên</string>
+    <string name="error_members_only_hint">Hãy tham gia hội viên của kênh này trên YouTube để xem video.</string>
+    <string name="error_copyright_removed">Đã bị gỡ vì lý do bản quyền</string>
+    <string name="error_copyright_removed_hint">%1$s đã yêu cầu YouTube gỡ video này.</string>
+    <string name="error_copyright_removed_hint_unnamed">Một chủ sở hữu bản quyền đã yêu cầu YouTube gỡ video này.</string>
+    <string name="error_removed_by_uploader">Đã bị người tải lên gỡ bỏ</string>
+    <string name="error_removed_by_uploader_hint">Người tải lên đã xóa video này khỏi YouTube.</string>
+    <string name="error_policy_removed">Đã bị YouTube gỡ bỏ</string>
+    <string name="error_policy_removed_hint">YouTube đã gỡ video này vì vi phạm quy định của nền tảng.</string>
+    <string name="error_recording_unavailable">Không có bản ghi</string>
+    <string name="error_recording_unavailable_hint">Buổi phát trực tiếp này đã kết thúc và không có bản ghi trên YouTube.</string>
+    <string name="error_bot_wall_mobile_data_hint">Hãy thử dùng Wi-Fi hoặc đợi một lúc. Vấn đề này thường tự hết.</string>
 </resources>

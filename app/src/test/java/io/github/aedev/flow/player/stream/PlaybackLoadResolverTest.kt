@@ -10,7 +10,9 @@ import io.github.aedev.flow.data.repository.YouTubeRepository
 import io.github.aedev.flow.data.video.DownloadedVideo
 import io.github.aedev.flow.data.video.VideoDownloadManager
 import io.github.aedev.flow.innertube.models.response.PlayerResponse
+import io.github.aedev.flow.innertube.models.response.VideoChapter
 import io.github.aedev.flow.player.error.PlayerDiagnostics
+import io.github.aedev.flow.player.stream.model.StreamType
 import io.github.aedev.flow.utils.NetworkState
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -20,6 +22,7 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -36,8 +39,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import org.schabi.newpipe.extractor.stream.StreamInfo
-import org.schabi.newpipe.extractor.stream.StreamType
 
 /**
  * Pins what [PlaybackLoadResolver] hands back for each way a load can end, with the InnerTube
@@ -76,6 +77,7 @@ class PlaybackLoadResolverTest {
         every { playerPreferences.preferredAudioLanguage } returns flowOf("original")
         every { playerPreferences.preferredSubtitleLanguage } returns flowOf(CaptionTrackResolver.NO_PREFERRED_LANGUAGE)
         every { playerPreferences.videoCodecPriority } returns flowOf("auto")
+        every { playerPreferences.limitFrameRate30 } returns flowOf(false)
         every { playerPreferences.autoplayEnabled } returns flowOf(true)
         every { viewHistory.getPlaybackPosition(any()) } returns flowOf(0L)
 
@@ -88,6 +90,7 @@ class PlaybackLoadResolverTest {
                 sponsorBlockRepository = sponsorBlockRepository,
                 networkDispatcher = testDispatcher,
                 ioDispatcher = testDispatcher,
+                context = mockk(relaxed = true),
             )
     }
 
@@ -142,7 +145,8 @@ class PlaybackLoadResolverTest {
     fun `a downloaded copy online plays the file, carries the row identity and never extracts streams`() =
         runTest(testDispatcher) {
             val file = temporaryFolder.newFile("$VIDEO_ID.mp4")
-            localCopy = DownloadedVideo(video = downloadedVideo(), filePath = file.absolutePath)
+            val chapters = listOf(VideoChapter("Intro", 0))
+            localCopy = DownloadedVideo(video = downloadedVideo(), filePath = file.absolutePath, chapters = chapters)
             coEvery { videoDownloadManager.getSponsorBlockData(VIDEO_ID) } returns "[]"
 
             val steps = resolveSteps().second
@@ -150,8 +154,23 @@ class PlaybackLoadResolverTest {
 
             val local = steps.single() as ResolvedPlayback.LocalCopyReady
             assertThat(local.downloadedVideo?.title).isEqualTo("Downloaded")
+            assertThat(local.chapters).isEqualTo(chapters)
             assertThat(local.needsSponsorBlockBackfill).isFalse()
             coVerify(exactly = 0) { InnerTubeVideoStreamExtractor.extract(any(), any()) }
+        }
+
+    @Test
+    fun `streaming a downloaded video skips the file and resolves streams`() =
+        runTest(testDispatcher) {
+            val file = temporaryFolder.newFile("$VIDEO_ID.mp4")
+            localCopy = DownloadedVideo(video = downloadedVideo(), filePath = file.absolutePath)
+            coEvery { InnerTubeVideoStreamExtractor.extract(any(), any()) } returns playableInnerTubeResult()
+
+            val steps = resolveSteps(ignoreLocalCopy = true).second
+            advanceUntilIdle()
+
+            assertThat(steps.single()).isInstanceOf(ResolvedPlayback.VodFromInnerTube::class.java)
+            coVerify(exactly = 0) { videoDownloadManager.findLocalCopy(any()) }
         }
 
     @Test
@@ -202,11 +221,90 @@ class PlaybackLoadResolverTest {
             assertThat(steps).isEmpty()
         }
 
+    @Test
+    fun `a load after the tap's extraction finished plays it without a second client ladder`() =
+        runTest(testDispatcher) {
+            mockkObject(PlaybackPrefetcher)
+            every { PlaybackPrefetcher.take(VIDEO_ID) } returns playableInnerTubeResult()
+
+            val steps = resolveSteps().second
+            advanceUntilIdle()
+
+            assertThat(steps.single()).isInstanceOf(ResolvedPlayback.VodFromInnerTube::class.java)
+            coVerify(exactly = 0) { InnerTubeVideoStreamExtractor.extract(any(), any()) }
+        }
+
+    @Test
+    fun `a forced SABR reload never takes the tap's extraction`() =
+        runTest(testDispatcher) {
+            mockkObject(PlaybackPrefetcher)
+            every { PlaybackPrefetcher.take(any()) } returns playableInnerTubeResult()
+
+            resolveSteps(escalateToSabr = true)
+            advanceUntilIdle()
+
+            verify(exactly = 0) { PlaybackPrefetcher.take(any()) }
+            coVerify(exactly = 1) { InnerTubeVideoStreamExtractor.extract(VIDEO_ID, forceSabr = true) }
+        }
+
+    @Test
+    fun `a retry drops the kept extraction and never takes a handed-over one`() =
+        runTest(testDispatcher) {
+            mockkObject(PlaybackPrefetcher)
+            every { PlaybackPrefetcher.take(any()) } returns playableInnerTubeResult()
+            coEvery { InnerTubeVideoStreamExtractor.extract(any(), any()) } returns playableInnerTubeResult()
+
+            resolveSteps(freshStreams = true)
+            advanceUntilIdle()
+
+            verify(exactly = 1) { InnerTubeVideoStreamExtractor.forgetReusable(VIDEO_ID) }
+            verify(exactly = 0) { PlaybackPrefetcher.take(any()) }
+            verify(exactly = 0) { InnerTubeVideoStreamExtractor.takePromoted(any()) }
+            coVerify(exactly = 1) { InnerTubeVideoStreamExtractor.extract(VIDEO_ID, forceSabr = false) }
+        }
+
+    @Test
+    fun `a forced SABR reload neither reads nor drops the kept extraction`() =
+        runTest(testDispatcher) {
+            resolveSteps(escalateToSabr = true)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { InnerTubeVideoStreamExtractor.extractForPage(any()) }
+            verify(exactly = 0) { InnerTubeVideoStreamExtractor.forgetReusable(any()) }
+        }
+
+    @Test
+    fun `a streamed load asks for the watch page beside the streams, not after them`() =
+        runTest(testDispatcher) {
+            val extraction = CompletableDeferred<InnerTubeVideoStreamExtractor.VideoExtractionResult?>()
+            coEvery { InnerTubeVideoStreamExtractor.extract(any(), any()) } coAnswers { extraction.await() }
+
+            val job = resolveSteps().first
+            runCurrent()
+
+            coVerify(exactly = 1) { repository.watchNextResponse(VIDEO_ID) }
+            job.cancel()
+        }
+
+    @Test
+    fun `a downloaded copy never asks for the watch page from the load`() =
+        runTest(testDispatcher) {
+            val file = temporaryFolder.newFile("$VIDEO_ID.mp4")
+            localCopy = DownloadedVideo(video = downloadedVideo(), filePath = file.absolutePath)
+
+            resolveSteps()
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { repository.watchNextResponse(any()) }
+        }
+
     private fun TestScope.resolveSteps(
         escalateToSabr: Boolean = false,
         isCurrent: () -> Boolean = { true },
         upcoming: UpcomingPremiere = UpcomingPremiere.NOT_UPCOMING,
         blockedChannelIds: Set<String> = emptySet(),
+        freshStreams: Boolean = false,
+        ignoreLocalCopy: Boolean = false,
     ): Pair<Job, List<ResolvedPlayback>> {
         val steps = mutableListOf<ResolvedPlayback>()
         val job =
@@ -221,6 +319,8 @@ class PlaybackLoadResolverTest {
                             resumePositionOverrideMs = null,
                             allowShorts = true,
                             blockedChannelIds = blockedChannelIds,
+                            freshStreams = freshStreams,
+                            ignoreLocalCopy = ignoreLocalCopy,
                         ),
                     isCurrent = isCurrent,
                     resolveUpcoming = { _, _ -> upcoming },

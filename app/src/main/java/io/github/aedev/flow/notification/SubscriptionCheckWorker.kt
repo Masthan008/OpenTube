@@ -18,6 +18,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import io.github.aedev.flow.data.local.ChannelSubscription
+import io.github.aedev.flow.data.local.NotificationRepository
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.SubscriptionRepository
 import io.github.aedev.flow.data.model.Video
@@ -27,13 +28,17 @@ import io.github.aedev.flow.data.subscriptions.ChannelRssClient
 import io.github.aedev.flow.data.subscriptions.ChannelRssParser
 import io.github.aedev.flow.data.subscriptions.SubscriptionFeedRepository
 import io.github.aedev.flow.data.subscriptions.fetchSubscriptionPlayerMetadata
+import io.github.aedev.flow.data.subscriptions.withCheckLookup
+import io.github.aedev.flow.data.video.ChannelAutoDownloader
 import io.github.aedev.flow.utils.PerformanceDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -64,6 +69,10 @@ class SubscriptionCheckWorker(
         fun channelReelIndex(): ChannelReelIndex
 
         fun playerPreferences(): PlayerPreferences
+
+        fun notificationRepository(): NotificationRepository
+
+        fun channelAutoDownloader(): ChannelAutoDownloader
     }
 
     companion object {
@@ -169,41 +178,47 @@ class SubscriptionCheckWorker(
             Log.d(TAG, "Starting subscription check via RSS...")
 
             val preferences = dependencies.playerPreferences()
-            if (!BackgroundCheckScheduler.subscriptionCheckWanted(
+            val alertsWanted =
+                BackgroundCheckScheduler.alertsWanted(
                     preferences.notificationsEnabled.first(),
                     preferences.notifNewVideosEnabled.first(),
                 )
-            ) {
-                Log.d(TAG, "New video notifications are off, skipping subscription check")
+            val autoEnabled = preferences.channelAutoDownloadEnabled.first()
+            val autoChannels = preferences.autoDownloadChannels.first()
+            val autoWanted = BackgroundCheckScheduler.autoDownloadWanted(autoEnabled, autoChannels)
+            if (!BackgroundCheckScheduler.subscriptionCheckWanted(alertsWanted, autoWanted)) {
+                Log.d(TAG, "New video notifications and automatic downloads are off, skipping subscription check")
                 return@withContext Result.success()
             }
 
             try {
+                val plan =
+                    SubscriptionCheckPlan(
+                        alertsWanted = alertsWanted,
+                        announceReelsInFeed = preferences.effectiveSubscriptionShowShorts.first(),
+                        notifyShorts = preferences.notifShortsEnabled.first(),
+                        autoDownloadEnabled = autoEnabled,
+                        autoChannels = autoChannels,
+                        includeShorts = preferences.channelAutoDownloadShorts.first(),
+                    )
                 val subscriptionRepository = dependencies.subscriptionRepository()
-                val subscriptions =
-                    subscriptionRepository
-                        .getAllSubscriptions()
-                        .first()
-                        .filter { it.isNotificationEnabled }
+                val subscriptions = plan.channelsToPoll(subscriptionRepository.getAllSubscriptions().first())
 
                 if (subscriptions.isEmpty()) {
-                    Log.d(TAG, "No subscriptions with notifications enabled to check")
+                    Log.d(TAG, "No subscriptions with notifications or automatic downloads to check")
                     return@withContext Result.success()
                 }
 
                 Log.d(TAG, "Checking ${subscriptions.size} subscriptions")
 
-                val announceReels = preferences.effectiveSubscriptionShowShorts.first()
-                val notifyShorts = preferences.notifShortsEnabled.first()
-
-                val newVideos = mutableListOf<SubscriptionNotifications.NewVideoEntry>()
+                val newVideos = mutableListOf<CheckedEntry>()
                 subscriptions.chunked(CHANNEL_CHUNK_SIZE).forEach { chunk ->
                     coroutineScope {
                         chunk
                             .map { subscription ->
                                 async {
                                     try {
-                                        checkChannel(subscription, subscriptionRepository, announceReels, notifyShorts)
+                                        checkChannel(subscription, subscriptionRepository)
                                     } catch (e: Exception) {
                                         Log.e(TAG, "Error checking channel ${subscription.channelName}", e)
                                         emptyList()
@@ -216,9 +231,29 @@ class SubscriptionCheckWorker(
                 }
 
                 // A collaboration two followed channels both list must still notify once.
-                val uniqueVideos = classifyNewVideos(newVideos.distinctBy { it.videoId }, PerformanceDispatcher.networkIO, ::lookUp)
+                val alerts = newVideos.filter(plan::alert).map { it.video }.distinctBy { it.videoId }
+                val downloads = newVideos.filter(plan::download).distinctBy { it.video.videoId }
+                val lookedUp = ConcurrentHashMap<String, Video>()
+                val classified =
+                    classifyNewVideos(
+                        (alerts + downloads.map { it.video }).distinctBy { it.videoId },
+                        PerformanceDispatcher.networkIO,
+                    ) { entry -> lookUp(entry)?.also { lookedUp[entry.videoId] = it } }
+                foldLookupsIntoFeed(lookedUp.values)
+                val alertIds = alerts.mapTo(HashSet()) { it.videoId }
+                val uniqueVideos = classified.filter { it.videoId in alertIds }
                 if (uniqueVideos.isNotEmpty()) {
-                    SubscriptionNotifications.showSubscriptionUpdates(applicationContext, uniqueVideos)
+                    SubscriptionNotifications.showSubscriptionUpdates(
+                        applicationContext,
+                        uniqueVideos,
+                        dependencies.notificationRepository(),
+                    )
+                }
+                if (autoWanted) {
+                    val kinds = classified.associate { it.videoId to it.kind }
+                    dependencies.channelAutoDownloader().deliver(
+                        downloads.mapNotNull { entry -> downloadable(entry, kinds[entry.video.videoId], lookedUp[entry.video.videoId]) },
+                    )
                 }
 
                 Log.d(TAG, "Subscription check complete. Found ${newVideos.size} new videos.")
@@ -228,6 +263,40 @@ class SubscriptionCheckWorker(
                 Result.retry()
             }
         }
+
+    /** The row to download for [entry], or null when it is not a finished upload or its lookup failed. */
+    private fun downloadable(
+        entry: CheckedEntry,
+        kind: NewVideoKind?,
+        row: Video?,
+    ): Video? {
+        if (kind == null || !SubscriptionCheckPlan.downloadsKind(kind, lookedUp = row != null) || row == null) {
+            Log.d(TAG, "Not downloading ${entry.video.videoId}: $kind, looked up ${row != null}")
+            return null
+        }
+        return row.copy(
+            title = row.title.ifBlank { entry.video.videoTitle },
+            channelId = row.channelId.ifBlank { entry.channelId },
+            channelName = row.channelName.ifBlank { entry.video.channelName },
+            thumbnailUrl = row.thumbnailUrl.ifBlank { entry.video.thumbnailUrl.orEmpty() },
+            isShort = row.isShort || entry.isShort,
+        )
+    }
+
+    /**
+     * Writes what the lookups found onto the rows the check just seeded, so a stream shows as one in
+     * the feed at once instead of as an upload until the feed looks it up again.
+     */
+    private suspend fun foldLookupsIntoFeed(found: Collection<Video>) {
+        val feed = dependencies.subscriptionFeedRepository()
+        try {
+            feed.updateEnrichedMetadata(found.mapNotNull { row -> feed.cachedVideo(row.id)?.withCheckLookup(row) })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not write looked-up metadata to the feed: ${e.message}")
+        }
+    }
 
     /** The player endpoint's view of [entry], which tells a stream or premiere from an upload. */
     private suspend fun lookUp(entry: SubscriptionNotifications.NewVideoEntry): Video? =
@@ -249,9 +318,7 @@ class SubscriptionCheckWorker(
     private suspend fun checkChannel(
         subscription: ChannelSubscription,
         repository: SubscriptionRepository,
-        announceReels: Boolean,
-        notifyShorts: Boolean,
-    ): List<SubscriptionNotifications.NewVideoEntry> {
+    ): List<CheckedEntry> {
         val feed =
             dependencies.channelRssClient().fetch(subscription.channelId).getOrElse { error ->
                 Log.w(TAG, "Failed to check RSS for ${subscription.channelName}: ${error.message}")
@@ -280,28 +347,28 @@ class SubscriptionCheckWorker(
             reelVideoIds = reelVideoIds,
         )
 
-        val newEntries = ChannelRssParser.newEntriesSince(feed.entries, subscription.lastVideoId)
-        repository.updateChannelLatestVideo(subscription.channelId, latestVideo.videoId)
+        val newEntries = ChannelRssParser.newEntriesSince(feed.entries, subscription.lastVideoId, subscription.lastCheckTime)
+        if (ChannelRssParser.movesPointer(feed.entries, subscription.lastVideoId, newEntries)) {
+            repository.updateChannelLatestVideo(subscription.channelId, latestVideo.videoId)
+        }
 
         if (newEntries.isNotEmpty()) {
             Log.d(TAG, "${newEntries.size} new video(s) for ${subscription.channelName}")
         }
 
-        return newEntries
-            .filter {
-                SubscriptionNotificationPolicy.shouldAnnounce(
-                    videoId = it.videoId,
-                    reelVideoIds = reelVideoIds,
-                    announceReelsInFeed = announceReels,
-                    notifyShorts = notifyShorts,
-                )
-            }.map { video ->
-                SubscriptionNotifications.NewVideoEntry(
-                    channelName = subscription.channelName,
-                    videoTitle = video.title,
-                    videoId = video.videoId,
-                    thumbnailUrl = video.thumbnailUrl,
-                )
-            }
+        return newEntries.map { video ->
+            CheckedEntry(
+                channelId = subscription.channelId,
+                belled = subscription.isNotificationEnabled,
+                isShort = video.videoId in reelVideoIds,
+                video =
+                    SubscriptionNotifications.NewVideoEntry(
+                        channelName = subscription.channelName,
+                        videoTitle = video.title,
+                        videoId = video.videoId,
+                        thumbnailUrl = video.thumbnailUrl,
+                    ),
+            )
+        }
     }
 }

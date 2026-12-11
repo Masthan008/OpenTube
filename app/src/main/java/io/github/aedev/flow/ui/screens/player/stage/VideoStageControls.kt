@@ -26,6 +26,7 @@ import io.github.aedev.flow.ui.screens.player.state.PlayerSheet
 import io.github.aedev.flow.ui.screens.player.state.SubtitleSelection
 import io.github.aedev.flow.ui.screens.player.state.hasVisibleQueue
 import io.github.aedev.flow.ui.screens.player.state.seekBarCommentMarks
+import io.github.aedev.flow.ui.utils.rememberIsInSplitOrFreeformWindow
 
 /** The transport controls the expanded player mounts once its surfaces are at rest. */
 @UnstableApi
@@ -62,12 +63,14 @@ internal fun VideoStageControls(
     // stays upright either way, which is why the fullscreen button used to land a short in the
     // landscape layout.
     val configuration = LocalConfiguration.current
+    // A split-screen or freeform window never turns, so fullscreen there follows the window's shape.
+    val windowShared = rememberIsInSplitOrFreeformWindow()
     val isPortraitFullscreenLayout =
         usesPortraitFullscreenLayout(
             isFullscreen = session.isFullscreenShown,
             isFullscreenPortrait = screenState.isFullscreenPortrait,
             videoAspectRatio = videoAspectRatio,
-            orientationRequestIgnored = context.orientationRequestIgnored(configuration),
+            orientationRequestIgnored = windowShared || context.orientationRequestIgnored(configuration),
             windowIsPortrait = configuration.screenHeightDp > configuration.screenWidthDp,
         )
 
@@ -88,7 +91,7 @@ internal fun VideoStageControls(
     val playerManager = EnhancedPlayerManager.getInstance()
     val sponsorSegments by playerManager.sponsorSegments.collectAsState()
     val sponsorBlockOffForVideo by playerManager.sponsorBlockOffForVideo.collectAsState()
-    val isLive = !playerUiState.hlsUrl.isNullOrEmpty()
+    val isLive = playerUiState.isLive
     val controlsState =
         PlayerControlsUiState(
             isVisible = screenState.showControls || screenState.isTouchLocked,
@@ -130,7 +133,9 @@ internal fun VideoStageControls(
             isSponsorBlockAvailable = prefs.sponsorBlockEnabled && sponsorSegments.any { it.endTime > it.startTime },
             isSponsorBlockOffForVideo = sponsorBlockOffForVideo,
             isCasting = DlnaCastManager.isCasting,
+            isSoundOnly = playerUiState.isBackgroundPlaybackMode,
             isLive = isLive,
+            isSeekLocked = playerState.isSeekLocked,
             isLiveChatAvailable = playerUiState.isLiveChatAvailable,
             isCommentsAvailable = isCommentsAvailable,
             isCommentsPanelOpen = screenState.activeSheet is PlayerSheet.Comments,
@@ -140,7 +145,9 @@ internal fun VideoStageControls(
             lockModeEnabled = prefs.lockModeEnabled,
             lockOverlayRevealSignal = screenState.lockOverlayRevealSignal,
             isGestureReadoutActive =
-                screenState.isSpeedBoostActive || screenState.showZoomIndicator || screenState.isSeekDragging,
+                screenState.isSpeedBoostActive ||
+                    (screenState.showZoomIndicator && !screenState.zoomIndicatorFromButton) ||
+                    screenState.isSeekDragging,
             yieldsTapsToPlayer =
                 screenState.isTapWindowOpen || screenState.showSeekBackAnimation || screenState.showSeekForwardAnimation,
         )
@@ -204,6 +211,7 @@ internal fun VideoStageControls(
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             },
             onCastClick = onCastClick,
+            onSoundOnlyToggle = { soundOnly -> if (soundOnly) playerViewModel.playSoundOnlyHere() else playerViewModel.showVideoPlayer() },
             onLiveClick = { EnhancedPlayerManager.getInstance().seekToLiveEdge(resetSpeed = true) },
             onLiveChatClick = {
                 val fullscreenLiveChat = PlayerSheet.LiveChat(fullscreen = true)

@@ -1,29 +1,26 @@
 package io.github.aedev.flow.ui.screens.player
 
 import android.content.Context
-import android.util.Log
 import io.github.aedev.flow.data.local.PlayerPreferences
-import io.github.aedev.flow.data.localmedia.LocalSubtitles
 import io.github.aedev.flow.data.model.SponsorBlockSegment
 import io.github.aedev.flow.data.model.Video
-import io.github.aedev.flow.data.video.OfflineSubtitleStore
 import io.github.aedev.flow.innertube.models.response.PlayerResponse
 import io.github.aedev.flow.player.EnhancedPlayerManager
 import io.github.aedev.flow.player.PlaybackResumePolicy
 import io.github.aedev.flow.player.PlayerRelatedVideosPolicy
+import io.github.aedev.flow.player.live.LivePegPolicy
 import io.github.aedev.flow.player.sabr.SabrRoutingPolicy
 import io.github.aedev.flow.player.sabr.integration.SabrStreamInfo
 import io.github.aedev.flow.player.stream.ResolvedCaption
 import io.github.aedev.flow.player.stream.ResolvedPlayback
 import io.github.aedev.flow.player.stream.VideoCodecUtils
+import io.github.aedev.flow.player.stream.model.AudioStream
+import io.github.aedev.flow.player.stream.model.StreamType
+import io.github.aedev.flow.player.stream.model.VideoStream
 import io.github.aedev.flow.utils.NetworkState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import org.schabi.newpipe.extractor.stream.AudioStream
-import org.schabi.newpipe.extractor.stream.StreamInfo
-import org.schabi.newpipe.extractor.stream.StreamType
-import org.schabi.newpipe.extractor.stream.VideoStream
 
 /**
  * Every hand-off from the player screen to [EnhancedPlayerManager]: arming the session, choosing the
@@ -40,8 +37,6 @@ internal class PlaybackPreparer(
     private val context: Context,
     private val playerManager: EnhancedPlayerManager,
     private val playerPreferences: PlayerPreferences,
-    private val offlineSubtitleStore: OfflineSubtitleStore,
-    private val localSubtitles: LocalSubtitles,
     private val cachedCategory: (videoId: String) -> String? = { null },
 ) {
     /** Arms the player and the media notification for [videoId] before any streams are handed over. */
@@ -96,93 +91,6 @@ internal class PlaybackPreparer(
         isCurrent = isCurrent,
     )
 
-    suspend fun prepareMergedStreams(
-        videoId: String,
-        streamInfo: StreamInfo,
-        videoStream: VideoStream?,
-        audioStream: AudioStream?,
-        videoStreams: List<VideoStream>,
-        audioStreams: List<AudioStream>,
-        subtitles: List<ResolvedCaption>,
-        savedPosition: Long,
-        fallbackDurationSeconds: Long,
-        localFilePath: String?,
-        offlineSegments: List<SponsorBlockSegment>?,
-        hlsUrl: String?,
-        isAdaptiveMode: Boolean,
-        resumeOverrideRequested: Boolean,
-        isCurrent: () -> Boolean,
-        sabrInfo: SabrStreamInfo? = null,
-        itVideoFormats: List<PlayerResponse.StreamingData.Format> = emptyList(),
-        itAudioFormats: List<PlayerResponse.StreamingData.Format> = emptyList(),
-        preferredVideoCodec: String = "auto",
-        dashManifestUrl: String? = null,
-        preferSabr: Boolean = false,
-        preferredLiveQualityHeight: Int = 0,
-    ) = withContext(Dispatchers.Main) {
-        if (!isCurrent()) return@withContext
-        if (playerManager.isPreparedForPlayback(videoId)) return@withContext
-
-        playerManager.initialize(context)
-
-        val durationMs =
-            if (streamInfo.duration > 0L) streamInfo.duration * 1000L else fallbackDurationSeconds * 1000L
-        val isLiveStream = streamInfo.streamType == StreamType.LIVE_STREAM
-        val resumePosition =
-            PlaybackResumePolicy.resolveStartPosition(
-                savedPosition = savedPosition,
-                durationMs = durationMs,
-                resumeAllowed =
-                    !isLiveStream &&
-                        hlsUrl.isNullOrEmpty() &&
-                        (resumeOverrideRequested || !playerManager.isReachedByQueueAdvance(videoId)),
-            )
-
-        if (localFilePath != null) {
-            playerManager.playLocalFile(
-                videoId = videoId,
-                filePath = localFilePath,
-                savedSegments = offlineSegments,
-                preservePosition = resumePosition.takeIf { it > 0L },
-                subtitles = subtitles.ifEmpty { offlineSubtitleStore.load(videoId) } + localSubtitles.picked(videoId),
-            )
-            localSubtitles.offsetMs(videoId).takeIf { it != 0L }?.let(playerManager::setSubtitleOffset)
-        } else {
-            val effectiveDashUrl = dashManifestUrl?.takeIf { it.isNotEmpty() } ?: streamInfo.dashMpdUrl
-            val hasAnySource =
-                audioStream != null || videoStreams.isNotEmpty() ||
-                    !effectiveDashUrl.isNullOrEmpty() || !hlsUrl.isNullOrEmpty() || sabrInfo != null
-            if (hasAnySource) {
-                if (audioStream == null) {
-                    Log.w(TAG, "Preparing $videoId without a separate audio stream")
-                }
-                playerManager.setStreams(
-                    videoId = videoId,
-                    videoStream = if (isAdaptiveMode) null else videoStream,
-                    audioStream = audioStream,
-                    videoStreams = videoStreams,
-                    audioStreams = audioStreams,
-                    subtitles = subtitles,
-                    durationSeconds = streamInfo.duration,
-                    dashManifestUrl = effectiveDashUrl,
-                    hlsUrl = hlsUrl,
-                    streamType = streamInfo.streamType,
-                    startPosition = resumePosition,
-                    sabrInfo = sabrInfo,
-                    itVideoFormats = itVideoFormats,
-                    itAudioFormats = itAudioFormats,
-                    preferredVideoCodec = preferredVideoCodec,
-                    preferSabr = preferSabr,
-                    preferredLiveQualityHeight = preferredLiveQualityHeight,
-                )
-            }
-        }
-        applyRememberedPlaybackSpeed(isLive = !hlsUrl.isNullOrEmpty())
-
-        if (!isCurrent()) return@withContext
-        if (!playerManager.isStartPausedArmed(videoId)) playerManager.play()
-    }
-
     /**
      * Returns false when playback was not started — the load is no longer current, or the player
      * already owns this media item — so the caller can skip the work that follows a real start.
@@ -193,6 +101,8 @@ internal class PlaybackPreparer(
         dashManifestUrl: String?,
         subtitles: List<ResolvedCaption>,
         isCurrent: () -> Boolean,
+        isDvrEnabled: Boolean = true,
+        pegRule: LivePegPolicy.Rule? = null,
     ): Boolean =
         withContext(Dispatchers.Main) {
             if (!isCurrent()) return@withContext false
@@ -212,6 +122,8 @@ internal class PlaybackPreparer(
                 startPosition = 0L,
                 preferredVideoCodec = playerPreferences.videoCodecPriority.first(),
                 preferredLiveQualityHeight = preferredDefaultQualityHeight(),
+                liveDvrEnabled = isDvrEnabled,
+                livePegRule = pegRule,
             )
             applyRememberedPlaybackSpeed(isLive = true)
 
@@ -249,9 +161,9 @@ internal class PlaybackPreparer(
                 resumeAllowed = resumeOverrideRequested || !playerManager.isReachedByQueueAdvance(videoId),
             )
         val directMaxHeight = videoStreams.maxOfOrNull { VideoCodecUtils.qualityHeightFromStream(it) } ?: 0
-        // An escalated reload must not force SABR: measured 2026-09-21, a session never receives an
-        // init segment, so ExoPlayer cannot sniff it and every attempt dies. Recovery is the
-        // re-minted attested direct ladder instead. Revisit when an init segment is observed.
+        // An escalated reload does not force SABR: measured 2026-12-02, an anonymous session stops
+        // receiving media after about a minute on attestation. Recovery is the re-minted attested
+        // direct ladder instead.
         val preferSabr =
             sabrInfo != null &&
                 SabrRoutingPolicy.shouldPreferSabr(false, sabrInfo.videoHeight, directMaxHeight)

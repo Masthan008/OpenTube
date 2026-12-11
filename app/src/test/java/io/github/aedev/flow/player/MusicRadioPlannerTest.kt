@@ -185,6 +185,39 @@ class MusicRadioPlannerTest {
     }
 
     @Test
+    fun `a full pool of songs already queued makes room for new ones`() {
+        val existing = List(MusicRadioPlanner.MAX_POOL_SIZE) { track("old$it") }
+        val queued = existing.mapTo(HashSet()) { it.videoId }
+
+        val grown = MusicRadioPlanner.growPool(existing, listOf(track("new")), null, queued)
+
+        assertThat(grown.map { it.videoId }).containsExactly("new")
+    }
+
+    @Test
+    fun `growing drops pooled songs that reached the queue and keeps the rest in order`() {
+        val existing = listOf(track("a"), track("b"), track("c"))
+
+        val grown = MusicRadioPlanner.growPool(existing, listOf(track("d")), "b", setOf("a"))
+
+        assertThat(grown.map { it.videoId }).containsExactly("c", "d").inOrder()
+    }
+
+    @Test
+    fun `songs already queued do not count toward the pool's refill mark`() {
+        val pool = listOf(track("a"), track("b"), track("c"))
+
+        assertThat(MusicRadioPlanner.appendableCount(pool, setOf("a", "c"))).isEqualTo(1)
+    }
+
+    @Test
+    fun `a stalled queue end retries three times, further apart each time`() {
+        val waits = (0..3).map { MusicRadioPlanner.stallRetryDelayMs(it) }
+
+        assertThat(waits).containsExactly(2_000L, 5_000L, 15_000L, null).inOrder()
+    }
+
+    @Test
     fun `the queue takes the head of the list the user is looking at`() {
         val pool = listOf(track("a"), track("b"), track("c"), track("d"))
 
@@ -266,5 +299,26 @@ class MusicRadioPlannerTest {
         val page = (1..20).map { track("t$it") }
 
         assertThat(MusicRadioPlanner.radioAnchors("seed", page)).hasSize(MusicRadioPlanner.MAX_RADIO_ANCHORS)
+    }
+
+    @Test
+    fun `similar songs take about one slot in four and skip what is known`() {
+        val ranked = (1..7).map { track("r$it") }
+        val similar = listOf(track("s1"), track("queued"), track("r2"), track("s1"), track("s2"))
+
+        val blended = MusicRadioPlanner.blendSimilar(ranked, similar, knownIds = setOf("queued"))
+
+        assertThat(blended.map { it.videoId })
+            .containsExactly("r1", "r2", "r3", "s1", "r4", "r5", "r6", "s2", "r7")
+            .inOrder()
+    }
+
+    @Test
+    fun `similar songs left over, or with nothing ranked, go at the end`() {
+        assertThat(MusicRadioPlanner.blendSimilar(emptyList(), listOf(track("s1"), track("s2")), emptySet()).map { it.videoId })
+            .containsExactly("s1", "s2")
+            .inOrder()
+        assertThat(MusicRadioPlanner.blendSimilar(listOf(track("r1")), emptyList(), emptySet()).map { it.videoId })
+            .containsExactly("r1")
     }
 }

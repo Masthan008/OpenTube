@@ -11,6 +11,8 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -19,6 +21,8 @@ import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.ui.components.shared.ChannelAvatarStack
 import io.github.aedev.flow.ui.components.shared.LocalDpadNavigation
 import io.github.aedev.flow.ui.components.shared.videoMetadataLine
+import io.github.aedev.flow.ui.theme.cardTitle
+import io.github.aedev.flow.ui.theme.cardTitleSmall
 
 /**
  * The thumbnail across the full width with the details beneath: feeds and grids. A dense card has no
@@ -33,6 +37,7 @@ internal fun VideoCardStacked(
     density: VideoCardDensity,
     reason: String?,
     whyShown: String?,
+    fullBleed: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val state = rememberVideoCardState(video)
@@ -50,7 +55,7 @@ internal fun VideoCardStacked(
         VideoCardThumbnail(
             state = state,
             isUpcoming = video.isUpcoming,
-            shape = if (dense) MaterialTheme.shapes.medium else MaterialTheme.shapes.large,
+            shape = stackedThumbnailShape(dense, fullBleed),
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -131,11 +136,11 @@ private fun StackedCardText(
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(if (dense) DenseTextSpacing else TextSpacing),
+        verticalArrangement = Arrangement.spacedBy(if (dense) DenseTextSpacing else VideoCardDefaults.StackedTextSpacing),
     ) {
         Text(
             text = state.title,
-            style = if (dense) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+            style = if (dense) MaterialTheme.typography.cardTitleSmall else MaterialTheme.typography.cardTitle,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -165,7 +170,17 @@ private fun StackedCardText(
     }
 }
 
-private val TextSpacing = 4.dp
+@Composable
+internal fun stackedThumbnailShape(
+    dense: Boolean,
+    fullBleed: Boolean,
+): Shape =
+    when {
+        fullBleed -> RectangleShape
+        dense -> MaterialTheme.shapes.medium
+        else -> MaterialTheme.shapes.large
+    }
+
 private val DenseTextSpacing = 2.dp
 private val DenseDetailsTopPadding = 6.dp
 private val DenseDetailsBottomPadding = 8.dp

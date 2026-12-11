@@ -3,9 +3,11 @@ package io.github.aedev.flow.ui
 import android.net.Uri
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
+import io.github.aedev.flow.data.local.SearchFilter
 import io.github.aedev.flow.data.shorts.queue.ShortsQueueSource
 import io.github.aedev.flow.ui.components.layout.navigation.MediaNavigator
 import io.github.aedev.flow.ui.components.settings.SettingsTarget
+import io.github.aedev.flow.ui.screens.search.searchRoute
 import io.github.aedev.flow.utils.YouTubeLink
 
 internal const val MUSIC_ARTIST_ROUTE_PATTERN = "artist/{channelId}"
@@ -70,6 +72,7 @@ internal class FlowMediaNavigator(
     private val navController: NavHostController,
     private val beforeNavigate: () -> Unit,
     private val shortsExitRoute: () -> String,
+    private val disableShortsPlayer: () -> Boolean,
 ) : MediaNavigator {
     override fun openChannel(channelId: String) {
         if (channelId.isBlank()) return
@@ -86,6 +89,20 @@ internal class FlowMediaNavigator(
     override fun openSettings(target: SettingsTarget) {
         beforeNavigate()
         navController.navigate("settings?target=${target.encode()}")
+    }
+
+    override fun openSearch(query: String) {
+        if (query.isBlank()) return
+        beforeNavigate()
+        navController.navigate(searchRoute(query, SearchFilter.DEFAULT, depth = 1))
+    }
+
+    override val opensMusicSearch = true
+
+    override fun openMusicSearch(query: String) {
+        if (query.isBlank()) return
+        beforeNavigate()
+        navController.navigate("musicSearch?query=${Uri.encode(query.trim())}")
     }
 
     override fun openEqualizer() {
@@ -109,6 +126,10 @@ internal class FlowMediaNavigator(
                 openPlayer { navController.navigate(destination.route) }
             }
 
+            destination is LinkDestination.Short && !opensInShortsPlayer(true, disableShortsPlayer()) -> {
+                openPlayer { navController.navigateToPlayer(destination.videoId) }
+            }
+
             destination is LinkDestination.Short -> {
                 beforeNavigate()
                 navController.openShorts(ShortsQueueSource.SeededFeed(destination.videoId))
@@ -122,23 +143,10 @@ internal class FlowMediaNavigator(
         return true
     }
 
-    /**
-     * The video player stays hidden while a Shorts screen is on top, and the player route hands back
-     * to whatever is under it, so every Shorts screen has to go first or the video would play unseen.
-     */
     private fun openPlayer(navigate: () -> Unit) {
-        while (isShortsOnTop() && navController.previousBackStackEntry != null) navController.popBackStack()
-        if (isShortsOnTop()) {
-            navController.navigate(shortsExitRoute()) {
-                popUpTo(SHORTS_ROUTE_PATTERN) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
-        }
+        navController.leaveShortsForPlayer(shortsExitRoute())
         navigate()
     }
-
-    private fun isShortsOnTop() = navController.currentBackStackEntry?.destination?.route == SHORTS_ROUTE_PATTERN
 
     private fun openCollection(id: String) = open(musicCollectionRoute(id))
 

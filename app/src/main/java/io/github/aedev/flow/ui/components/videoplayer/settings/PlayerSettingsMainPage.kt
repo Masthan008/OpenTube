@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureInPicture
 import androidx.compose.material.icons.filled.QueryStats
 import androidx.compose.material.icons.filled.ScreenRotation
@@ -17,8 +18,10 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material.icons.outlined.MoreTime
+import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
@@ -40,7 +43,7 @@ private const val PLAYBACK_ROWS = 3
 private const val AUDIO_ROWS = 1
 private const val CAPTION_ROWS = 2
 private const val OVERLAY_ROWS = 3
-private const val EFFECT_ROWS = 3
+private const val EFFECT_ROWS = 4
 private const val DISPLAY_ROWS = 2
 
 @Composable
@@ -59,8 +62,11 @@ internal fun PlayerSettingsMainPage(
     onSkipSilenceToggle: (Boolean) -> Unit,
     onVolumeNormalizationToggle: (Boolean) -> Unit,
     onAmbientModeToggle: (Boolean) -> Unit,
+    onStableVolumeToggle: (Boolean) -> Unit = {},
     ambientGlowEnabled: Boolean? = null,
     onAmbientGlowToggle: (Boolean) -> Unit = {},
+    zoomToFillEnabled: Boolean? = null,
+    onZoomToFillToggle: (Boolean) -> Unit = {},
     sponsorBlockSegmentCount: Int = 0,
     sponsorBlockOffForVideo: Boolean = false,
     onSponsorBlockToggle: (off: Boolean) -> Unit = {},
@@ -72,7 +78,9 @@ internal fun PlayerSettingsMainPage(
     sphericalMotionEnabled: Boolean? = null,
     onSphericalMotionToggle: (Boolean) -> Unit = {},
     sphericalDragSpeed: Float? = null,
+    onSaveFrame: (() -> Unit)? = null,
 ) {
+    val videoRows = if (onSaveFrame != null) VIDEO_ROWS + 1 else VIDEO_ROWS
     val playbackRows = if (sponsorBlockSegmentCount > 0) PLAYBACK_ROWS + 1 else PLAYBACK_ROWS
     val qualityResolution =
         qualitySummaryResolution(
@@ -92,9 +100,17 @@ internal fun PlayerSettingsMainPage(
                     playerState.currentQuality == 0 -> stringResource(R.string.quality_auto_with_resolution, qualityResolution)
                     else -> qualityResolution
                 },
-            shape = flowRowGroupShape(0, VIDEO_ROWS),
+            shape = flowRowGroupShape(0, videoRows),
             onClick = { onNavigateToPage(PlayerSettingsPage.Quality) },
         )
+        if (onSaveFrame != null) {
+            FlowNavRow(
+                leadingIcon = Icons.Filled.PhotoCamera,
+                title = stringResource(R.string.player_frame_save),
+                shape = flowRowGroupShape(1, videoRows),
+                onClick = onSaveFrame,
+            )
+        }
     }
 
     FlowSectionHeader(stringResource(R.string.playback_header))
@@ -224,11 +240,22 @@ internal fun PlayerSettingsMainPage(
             shape = flowRowGroupShape(2, EFFECT_ROWS),
             onCheckedChange = onVolumeNormalizationToggle,
         )
+        FlowSwitchRow(
+            leadingIcon = Icons.Rounded.Compress,
+            title = stringResource(R.string.player_settings_stable_volume),
+            supportingText =
+                stringResource(R.string.player_settings_stable_volume_unavailable).takeUnless { playerState.isStableVolumeAvailable },
+            checked = playerState.isStableVolumeEnabled,
+            enabled = playerState.isStableVolumeAvailable,
+            shape = flowRowGroupShape(3, EFFECT_ROWS),
+            onCheckedChange = onStableVolumeToggle,
+        )
     }
 
     val glowRows = if (ambientGlowEnabled != null) 1 else 0
     val sphericalRows = listOfNotNull(sphericalViewEnabled, sphericalMotionEnabled, sphericalDragSpeed).size
-    val displayRows = DISPLAY_ROWS + glowRows + sphericalRows
+    val zoomRows = if (zoomToFillEnabled != null) 1 else 0
+    val displayRows = DISPLAY_ROWS + glowRows + sphericalRows + zoomRows
     FlowSectionHeader(stringResource(R.string.player_settings_display))
     FlowRowGroup {
         FlowSwitchRow(
@@ -276,6 +303,16 @@ internal fun PlayerSettingsMainPage(
                 trailingText = playbackSpeedLabel(sphericalDragSpeed),
                 shape = flowRowGroupShape(glowRows + sphericalRows, displayRows),
                 onClick = { onNavigateToPage(PlayerSettingsPage.SphericalDragSpeed) },
+            )
+        }
+        if (zoomToFillEnabled != null) {
+            FlowSwitchRow(
+                leadingIcon = Icons.Rounded.ZoomIn,
+                title = stringResource(R.string.player_settings_zoom_to_fill),
+                supportingText = stringResource(R.string.player_fullscreen_zoom_to_fill_subtitle),
+                checked = zoomToFillEnabled,
+                shape = flowRowGroupShape(displayRows - 2, displayRows),
+                onCheckedChange = onZoomToFillToggle,
             )
         }
         FlowNavRow(

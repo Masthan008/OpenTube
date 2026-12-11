@@ -17,7 +17,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Sends what the music player plays to every signed-in service. Finished listens are queued on the
+ * Sends what the music player plays to every signed-in service and webhook. Finished listens are queued on the
  * device first and sent by [ScrobbleWorker], so listening offline loses nothing. During Deep Flow
  * nothing is sent unless the user allowed it.
  */
@@ -39,6 +39,7 @@ class Scrobbler
         private val lastFm = AudioscrobblerClient(AudioscrobblerClient.LASTFM_URL, http::get)
         private val libreFm = AudioscrobblerClient(AudioscrobblerClient.LIBREFM_URL, http::get, MobileSessionAuth.AUTH_TOKEN)
         private val listenBrainz = ListenBrainzClient(http::get)
+        private val webhookClient = WebhookClient(http::get)
 
         /** The key Last.fm calls are signed with: the viewer's own when they turned it on, else the build's. */
         fun lastFmKeys(settings: ScrobbleSettings): AudioscrobblerKeys? =
@@ -65,6 +66,7 @@ class Scrobbler
                         }
                     if (outcome == SendOutcome.SignedOut) store.setAccount(service, null)
                 }
+                settings.webhooks.forEach { webhookClient.nowPlaying(it.url, entry, System.currentTimeMillis()) }
             }
         }
 
@@ -77,14 +79,15 @@ class Scrobbler
             if (!ScrobbleRules.counts(durationMs, playedMs)) return
             scope.launch {
                 val settings = store.current()
-                if (settings.accounts.isEmpty() || !settings.accepts(track) || !privacyGate.allowsScrobbling()) return@launch
+                val targets = settings.targets
+                if (targets.isEmpty() || !settings.accepts(track) || !privacyGate.allowsScrobbling()) return@launch
                 val entry = ScrobbleRules.entryFor(track, durationMs, startedAtMs) ?: return@launch
-                settings.accounts.keys.forEach { store.enqueue(it, entry) }
+                targets.forEach { store.enqueue(it, entry) }
                 ScrobbleWorker.enqueue(context)
             }
         }
 
-        /** Mirrors a like or unlike as a love on the services that have one; ListenBrainz needs MusicBrainz ids instead. */
+        /** Mirrors a like or unlike as a love on the services and webhooks; ListenBrainz needs MusicBrainz ids instead. */
         fun onLikeChanged(
             track: MusicTrack,
             liked: Boolean,
@@ -93,9 +96,9 @@ class Scrobbler
                 val settings = store.current()
                 if (!settings.sendLikes || !settings.accepts(track)) return@launch
                 val love = ScrobbleRules.loveFor(track, liked) ?: return@launch
-                val services = settings.accounts.keys.filter { it != ScrobbleService.LISTENBRAINZ }
-                if (services.isEmpty()) return@launch
-                services.forEach { store.enqueueLove(it, love) }
+                val targets = settings.targets.filter { it != ScrobbleTarget.Service(ScrobbleService.LISTENBRAINZ) }
+                if (targets.isEmpty()) return@launch
+                targets.forEach { store.enqueueLove(it, love) }
                 ScrobbleWorker.enqueue(context)
             }
         }
@@ -106,12 +109,13 @@ class Scrobbler
             var done = true
             settings.accounts.forEach { (service, account) ->
                 if (!flushLoves(service, account, settings)) done = false
+                val target = ScrobbleTarget.Service(service)
                 while (true) {
-                    val batch = store.pending(service).take(batchSize(service))
+                    val batch = store.pending(target).take(batchSize(service))
                     if (batch.isEmpty()) break
                     when (send(service, batch, account, settings)) {
                         SendOutcome.Sent -> {
-                            store.drop(service, batch)
+                            store.drop(target, batch)
                         }
 
                         SendOutcome.Retry -> {
@@ -124,10 +128,30 @@ class Scrobbler
                             store.setAccount(service, null)
                             break
                         }
+
+                        SendOutcome.Unavailable -> {
+                            if (service == ScrobbleService.LASTFM) markLastFmUnavailable()
+                            store.drop(target, batch)
+                        }
                     }
                 }
             }
+            settings.webhooks.forEach { if (!flushWebhook(it)) done = false }
             return done
+        }
+
+        /** One event per request, oldest first; stops at the first one to retry so the order holds. */
+        private suspend fun flushWebhook(webhook: ScrobbleWebhook): Boolean {
+            val target = ScrobbleTarget.Webhook(webhook.id)
+            for (love in store.pendingLoves(target)) {
+                if (webhookClient.setLoved(webhook.url, love, System.currentTimeMillis()) == SendOutcome.Retry) return false
+                store.dropLove(target, love)
+            }
+            for (entry in store.pending(target)) {
+                if (webhookClient.scrobble(webhook.url, entry, System.currentTimeMillis()) == SendOutcome.Retry) return false
+                store.drop(target, listOf(entry))
+            }
+            return true
         }
 
         private suspend fun flushLoves(
@@ -138,11 +162,25 @@ class Scrobbler
             if (service == ScrobbleService.LISTENBRAINZ) return true
             val client = if (service == ScrobbleService.LIBREFM) libreFm else lastFm
             val keys = if (service == ScrobbleService.LIBREFM) AudioscrobblerClient.LibreFmKeys else lastFmKeys(settings)
-            for (love in store.pendingLoves(service)) {
+            val target = ScrobbleTarget.Service(service)
+            for (love in store.pendingLoves(target)) {
                 when (keys?.let { client.setLoved(love, account, it) } ?: SendOutcome.SignedOut) {
-                    SendOutcome.Sent -> store.dropLove(service, love)
-                    SendOutcome.Retry -> return false
-                    SendOutcome.SignedOut -> return true
+                    SendOutcome.Sent -> {
+                        store.dropLove(target, love)
+                    }
+
+                    SendOutcome.Retry -> {
+                        return false
+                    }
+
+                    SendOutcome.SignedOut -> {
+                        return true
+                    }
+
+                    SendOutcome.Unavailable -> {
+                        if (service == ScrobbleService.LASTFM) markLastFmUnavailable()
+                        store.dropLove(target, love)
+                    }
                 }
             }
             return true
@@ -174,17 +212,35 @@ class Scrobbler
 
         suspend fun signOut(service: ScrobbleService) = store.setAccount(service, null)
 
-        /** Last.fm only: Libre.fm and ListenBrainz have no similar-track data to read. */
+        /** False while Last.fm refused the key with error 33 in the past day, or when there is no key. */
+        suspend fun lastFmDataUsable(): Boolean = lastFmReadKeys() != null
+
+        /** Reads need no sign-in, only a key; a key Last.fm refused in the past day is not tried again. */
+        private suspend fun lastFmReadKeys(): AudioscrobblerKeys? {
+            val settings = store.current()
+            if (lastFmRecentlyUnavailable(settings.lastFmUnavailableAtMs, System.currentTimeMillis())) return null
+            return lastFmKeys(settings)
+        }
+
+        private suspend fun markLastFmUnavailable() = store.setLastFmUnavailableAt(System.currentTimeMillis())
+
+        private suspend fun <T> lastFmRead(read: suspend (AudioscrobblerKeys) -> Result<T>): Result<T> {
+            val keys = lastFmReadKeys() ?: return Result.failure(IllegalStateException("Last.fm data unavailable"))
+            return read(keys).onFailure { if (it is LastFmProRequiredException) markLastFmUnavailable() }
+        }
+
         suspend fun similarTracks(
             artist: String,
             title: String,
             limit: Int,
-        ): Result<List<Pair<String, String>>> {
-            val settings = store.current()
-            if (ScrobbleService.LASTFM !in settings.accounts) return Result.failure(IllegalStateException("Not signed in"))
-            val keys = lastFmKeys(settings) ?: return Result.failure(IllegalStateException("No API key"))
-            return lastFm.similarTracks(artist, title, keys, limit)
-        }
+        ): Result<List<Pair<String, String>>> = lastFmRead { lastFm.similarTracks(artist, title, it, limit) }
+
+        suspend fun similarArtists(
+            artist: String,
+            limit: Int,
+        ): Result<List<String>> = lastFmRead { lastFm.similarArtists(artist, it, limit) }
+
+        suspend fun artistInfo(artist: String): Result<LastFmArtistInfo> = lastFmRead { lastFm.artistInfo(artist, it) }
 
         suspend fun topArtists(
             service: ScrobbleService,
@@ -195,7 +251,9 @@ class Scrobbler
             return when (service) {
                 ScrobbleService.LASTFM -> {
                     val keys = lastFmKeys(settings) ?: return Result.failure(IllegalStateException("No API key"))
-                    lastFm.topArtists(account.userName, keys, limit)
+                    lastFm.topArtists(account.userName, keys, limit).onFailure {
+                        if (it is LastFmProRequiredException) markLastFmUnavailable()
+                    }
                 }
 
                 ScrobbleService.LIBREFM -> {
@@ -230,3 +288,11 @@ class Scrobbler
             val BundledLastFmKeys = AudioscrobblerKeys(BuildConfig.LASTFM_API_KEY, BuildConfig.LASTFM_API_SECRET)
         }
     }
+
+/** Error 33 is remembered for a day, so a key without Last.fm Pro is not asked again on every lookup. */
+internal fun lastFmRecentlyUnavailable(
+    unavailableAtMs: Long,
+    nowMs: Long,
+): Boolean = unavailableAtMs > 0L && nowMs - unavailableAtMs in 0 until LASTFM_UNAVAILABLE_FOR_MS
+
+private const val LASTFM_UNAVAILABLE_FOR_MS = 24 * 60 * 60 * 1000L

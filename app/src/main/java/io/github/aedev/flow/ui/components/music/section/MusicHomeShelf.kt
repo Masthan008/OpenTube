@@ -11,6 +11,7 @@ enum class MusicHomeShelf(
     @param:StringRes val labelRes: Int,
 ) {
     YOUR_PLAYLISTS(R.string.music_home_your_playlists),
+    LIKED_MUSIC(R.string.liked_music_playlist),
     YOUR_SUBSCRIPTIONS(R.string.music_home_your_subscriptions),
     LISTEN_AGAIN(R.string.section_listen_again),
     ON_REPEAT(R.string.section_on_repeat),
@@ -36,7 +37,7 @@ enum class MusicHomeShelf(
     POPULAR_ARTISTS(R.string.section_popular_artists),
     MIXED_FOR_YOU(R.string.section_mixed_for_you),
     MOODS_AND_GENRES(R.string.section_mood_and_genres),
-    LASTFM_DISCOVER(R.string.music_home_lastfm_discover),
+    LASTFM_DISCOVER(R.string.music_home_similar_discover),
     ;
 
     companion object {

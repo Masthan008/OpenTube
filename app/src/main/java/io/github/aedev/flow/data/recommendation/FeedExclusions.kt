@@ -1,6 +1,7 @@
 package io.github.aedev.flow.data.recommendation
 
 import io.github.aedev.flow.data.contentfilter.aislist.AiListMatcher
+import io.github.aedev.flow.data.contentfilter.isMembersOnly
 import io.github.aedev.flow.data.model.Video
 
 /**
@@ -16,6 +17,8 @@ import io.github.aedev.flow.data.model.Video
  *
  * The AI channel list ([ai]) joins [hidesFromRecommendations], so it never reaches Subscriptions.
  * Search, which uses [hides], asks [hidesAsAi] on its own.
+ *
+ * [hideMembersOnly] is the viewer's own switch, so it joins [hides] (#2575).
  */
 class FeedExclusions(
     val suppressedVideoIds: Set<String> = emptySet(),
@@ -23,15 +26,25 @@ class FeedExclusions(
     val suppressedChannelIds: Set<String> = emptySet(),
     private val blockedText: (title: String, channelName: String) -> Boolean = { _, _ -> false },
     val ai: AiListMatcher = AiListMatcher.NONE,
+    val hideMembersOnly: Boolean = false,
 ) {
     val isEmpty: Boolean
-        get() = suppressedVideoIds.isEmpty() && blockedChannelIds.isEmpty() && suppressedChannelIds.isEmpty() && !ai.isActive
+        get() =
+            suppressedVideoIds.isEmpty() && blockedChannelIds.isEmpty() && suppressedChannelIds.isEmpty() && !ai.isActive &&
+                !hideMembersOnly
 
-    fun hides(video: Video): Boolean = video.id in suppressedVideoIds || hidesChannel(video.channelId)
+    fun hides(video: Video): Boolean =
+        video.id in suppressedVideoIds || video.featuresAnyChannel(blockedChannelIds) || (hideMembersOnly && video.isMembersOnly)
 
     fun hidesChannel(channelId: String): Boolean = channelId.isNotBlank() && channelId in blockedChannelIds
 
     fun hidesAsAi(video: Video): Boolean = ai.blocks(video)
+
+    /** The blocked-words check alone, for cards that carry a name and a byline but no channel. */
+    fun hidesText(
+        title: String,
+        byline: String,
+    ): Boolean = blockedText(title, byline)
 
     fun hidesFromRecommendations(video: Video): Boolean =
         hides(video) ||
@@ -44,7 +57,7 @@ class FeedExclusions(
         if (channelIds.isEmpty()) {
             this
         } else {
-            FeedExclusions(suppressedVideoIds, blockedChannelIds + channelIds, suppressedChannelIds, blockedText, ai)
+            FeedExclusions(suppressedVideoIds, blockedChannelIds + channelIds, suppressedChannelIds, blockedText, ai, hideMembersOnly)
         }
 
     companion object {

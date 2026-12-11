@@ -4,7 +4,6 @@ import android.util.Log
 import io.github.aedev.flow.data.model.Comment
 import io.github.aedev.flow.data.model.distinctByNonBlankKey
 import io.github.aedev.flow.data.model.mergeDistinctByNonBlankKey
-import io.github.aedev.flow.data.repository.YouTubeRepository
 import io.github.aedev.flow.innertube.pages.VideoCommentSort
 import io.github.aedev.flow.player.PlaybackStartupPolicy
 import kotlinx.coroutines.CancellationException
@@ -25,19 +24,20 @@ private const val TAG = "CommentsPager"
 private const val STARTUP_GATE_TIMEOUT_MS = 20_000L
 
 /**
- * Pages fetched behind the first one, so a filter that reads the whole loaded set has something to
- * read. Bounded and sequential: each page waits for the one before it, and a user-driven load more
- * or a sort change cancels what is left.
- */
-private const val DEFAULT_PREFETCH_PAGES = 3
-
-/**
  * Pages Timed reads per order when it opens, and per order on each tap of Load more. Timed never
  * pages by itself past this: only a few comments in a hundred carry a timestamp, so following the
  * list's end could walk a video's whole comment section.
  */
 private const val TIMED_PAGES_PER_ORDER = 8
 private const val TIMED_MORE_PAGES_PER_ORDER = 2
+
+/**
+ * Pages Oldest reads of the Newest order before turning it around, about 500 comments. YouTube has no
+ * oldest-first order, so the only way to the oldest comment is to the end of the newest-first one,
+ * which on a big video is thousands of requests; past this the list says how far it reached.
+ */
+internal const val OLDEST_PAGE_LIMIT = 25
+private const val OLDEST_KEY_PREFIX = "oldest:"
 
 /** What the pager needs to know about the surface's playback before it spends the network on comments. */
 internal data class CommentsPlaybackState(
@@ -65,12 +65,11 @@ internal data class CommentsPlaybackState(
  * video. [fetchTimeoutMs] bounds the fetch itself for a surface that wants one.
  */
 internal class CommentsPager(
-    private val repository: YouTubeRepository,
+    private val source: CommentsSource,
     private val scope: CoroutineScope,
     private val playbackState: Flow<CommentsPlaybackState> = flowOf(CommentsPlaybackState.READY),
     private val isCurrentVideo: (String) -> Boolean = { true },
     private val fetchTimeoutMs: Long? = null,
-    private val prefetchPages: Int = DEFAULT_PREFETCH_PAGES,
 ) {
     private val _comments = MutableStateFlow<List<Comment>>(emptyList())
     val comments: StateFlow<List<Comment>> = _comments.asStateFlow()
@@ -96,9 +95,12 @@ internal class CommentsPager(
     private val _isDisabled = MutableStateFlow(false)
     val isDisabled: StateFlow<Boolean> = _isDisabled.asStateFlow()
 
+    /** True when Oldest stopped at [OLDEST_PAGE_LIMIT] with older comments left unread. */
+    private val _oldestCapped = MutableStateFlow(false)
+    val oldestCapped: StateFlow<Boolean> = _oldestCapped.asStateFlow()
+
     private var next: CommentsPageResult = CommentsPageResult.EMPTY
     private var loadJob: Job? = null
-    private var prefetchJob: Job? = null
     private var loadingVideoId: String? = null
     private var activeSortToken: String? = null
     private var timedCursors: MutableList<CommentsPageResult> = mutableListOf()
@@ -109,11 +111,10 @@ internal class CommentsPager(
     /** Empties the list, for a video with no comments to fetch and for a player being torn down. */
     fun clear() {
         loadJob?.cancel()
-        prefetchJob?.cancel()
         loadJob = null
-        prefetchJob = null
         loadingVideoId = null
         activeSortToken = null
+        _oldestCapped.value = false
         next = CommentsPageResult.EMPTY
         timedCursors = mutableListOf()
         timedFromYouTube = false
@@ -133,13 +134,66 @@ internal class CommentsPager(
         startLoad(videoId, sortToken = null)
     }
 
-    /** Reloads the section in the order [sort] names, which is a different continuation entirely. */
+    /** [load], unless [videoId]'s comments are already showing, loading, or turned off. */
+    fun ensureLoaded(videoId: String) {
+        if (loadingVideoId == videoId && (loadJob?.isActive == true || _comments.value.isNotEmpty() || _isDisabled.value)) return
+        load(videoId)
+    }
+
+    /**
+     * Reloads the section in the order [sort] names, which is a different continuation entirely.
+     * Picking the order already showing keeps what has loaded.
+     */
     fun selectSort(
         videoId: String,
         sort: VideoCommentSort,
     ) {
-        if (activeSortToken == sort.token && loadJob?.isActive == true) return
+        val sameSection = loadingVideoId == videoId && activeSortToken == sort.token
+        if (sameSection && loadJob?.isActive == true) return
+        if (sameSection && _comments.value.isNotEmpty()) return
         startLoad(videoId, sortToken = sort.token)
+    }
+
+    /**
+     * Oldest: reads [newest] page after page, one request at a time, to its end or [OLDEST_PAGE_LIMIT],
+     * and shows the list only once it has, since every page would reorder it. Picking it again keeps
+     * what has loaded; any other sort or video cancels the walk.
+     */
+    fun selectOldest(
+        videoId: String,
+        newest: VideoCommentSort,
+    ) {
+        val key = OLDEST_KEY_PREFIX + newest.token
+        if (loadingVideoId == videoId && activeSortToken == key && (loadJob?.isActive == true || _comments.value.isNotEmpty())) return
+        resetForLoad(videoId, key)
+        loadJob =
+            scope.launch {
+                try {
+                    awaitPlaybackGate(videoId)
+                    if (!isCurrentVideo(videoId)) return@launch
+                    var page = fetch { source.firstPage(videoId, newest.token) } ?: return@launch
+                    if (page.sortOptions.isNotEmpty()) _sortOptions.value = page.sortOptions
+                    page.totalText?.let { _totalText.value = it }
+                    page.totalCount?.let { _totalCount.value = it }
+                    _isDisabled.value = page.disabled
+                    var comments = page.comments.distinctByNonBlankKey(Comment::id)
+                    var pages = 1
+                    while (page.hasMore && pages < OLDEST_PAGE_LIMIT && isCurrentVideo(videoId)) {
+                        page = fetch { fetchNextPage(videoId, page) } ?: break
+                        comments = comments.mergeDistinctByNonBlankKey(page.comments, Comment::id)
+                        pages++
+                    }
+                    if (!isCurrentVideo(videoId)) return@launch
+                    _comments.value = comments
+                    _oldestCapped.value = page.hasMore
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error reading comments to their oldest", e)
+                } finally {
+                    if (loadingVideoId == videoId && activeSortToken == key) _isLoading.value = false
+                }
+            }
     }
 
     /**
@@ -202,7 +256,7 @@ internal class CommentsPager(
         sectionToken: String,
     ): Boolean {
         if (!isCurrentVideo(videoId)) return false
-        val timed = fetch { repository.getTimedComments(videoId, sectionToken) }?.comments.orEmpty()
+        val timed = fetch { source.timed(videoId, sectionToken) }?.comments.orEmpty()
         if (timed.isEmpty() || !isCurrentVideo(videoId)) return false
         timedCursors = mutableListOf()
         timedFromYouTube = true
@@ -221,7 +275,7 @@ internal class CommentsPager(
                 try {
                     awaitPlaybackGate(videoId)
                     if (!isCurrentVideo(videoId)) return@launch
-                    val page = fetch { repository.getVideoComments(videoId, sortToken) } ?: return@launch
+                    val page = fetch { source.firstPage(videoId, sortToken) } ?: return@launch
                     if (!isCurrentVideo(videoId)) return@launch
                     _comments.value = page.comments.distinctByNonBlankKey(Comment::id)
                     next = page
@@ -230,7 +284,6 @@ internal class CommentsPager(
                     page.totalText?.let { _totalText.value = it }
                     page.totalCount?.let { _totalCount.value = it }
                     _isDisabled.value = page.disabled
-                    prefetchFollowingPages(videoId)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -246,7 +299,6 @@ internal class CommentsPager(
         sortToken: String?,
     ) {
         loadJob?.cancel()
-        prefetchJob?.cancel()
         // A re-sort keeps the header; a page without a count must not inherit the last video's (#1111).
         if (videoId != loadingVideoId) {
             _sortOptions.value = emptyList()
@@ -256,6 +308,7 @@ internal class CommentsPager(
         }
         loadingVideoId = videoId
         activeSortToken = sortToken
+        _oldestCapped.value = false
         _comments.value = emptyList()
         next = CommentsPageResult.EMPTY
         timedCursors = mutableListOf()
@@ -288,7 +341,6 @@ internal class CommentsPager(
         }
         if (!next.hasMore) return
         if (_isLoadingMore.value) return
-        prefetchJob?.cancel()
         scope.launch {
             _isLoadingMore.value = true
             try {
@@ -303,33 +355,10 @@ internal class CommentsPager(
         }
     }
 
-    /**
-     * Walks a bounded number of further pages in the background once the first one has landed, so
-     * a filter over the loaded set is not deciding from twenty rows.
-     */
-    private fun prefetchFollowingPages(videoId: String) {
-        if (prefetchPages <= 0) return
-        prefetchJob?.cancel()
-        prefetchJob =
-            scope.launch {
-                repeat(prefetchPages) {
-                    if (!next.hasMore || !isCurrentVideo(videoId) || _isLoadingMore.value) return@launch
-                    try {
-                        appendNextPage(videoId)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.d(TAG, "Comment prefetch stopped for $videoId: ${e.message}")
-                        return@launch
-                    }
-                }
-            }
-    }
-
     private suspend fun fetchNextPage(
         videoId: String,
         cursor: CommentsPageResult,
-    ): CommentsPageResult? = cursor.continuation?.let { repository.getMoreVideoComments(videoId, it) }
+    ): CommentsPageResult? = cursor.continuation?.let { source.nextPage(videoId, it) }
 
     private suspend fun appendNextPage(videoId: String) {
         val page = fetchNextPage(videoId, next) ?: return
@@ -358,7 +387,7 @@ internal class CommentsPager(
         if (!repliesInFlight.add(comment.id)) return
         scope.launch {
             try {
-                val page = repository.getVideoCommentReplies(videoId, continuation)
+                val page = source.replies(videoId, continuation)
                 val replies = page.comments
                 _comments.value =
                     _comments.value.map { current ->

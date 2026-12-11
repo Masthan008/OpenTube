@@ -106,17 +106,19 @@ internal object MusicRadioPlanner {
         currentId: String?,
         queueIds: Set<String>,
     ): List<MusicTrack> {
-        val room = MAX_POOL_SIZE - existing.size
-        if (room <= 0) return existing
-        val existingIds = existing.mapTo(HashSet()) { it.videoId }
+        // Songs that have since reached the queue only hold the pool's room; a full pool of them never grew again.
+        val live = existing.filterNot { it.videoId == currentId || it.videoId in queueIds }
+        val room = MAX_POOL_SIZE - live.size
+        if (room <= 0) return if (live.size == existing.size) existing else live
+        val liveIds = live.mapTo(HashSet()) { it.videoId }
         val fresh =
             capArtists(
                 incoming
                     .distinctBy { it.videoId }
-                    .filterNot { it.videoId == currentId || it.videoId in queueIds || it.videoId in existingIds },
-                artistCounts(existing),
+                    .filterNot { it.videoId == currentId || it.videoId in queueIds || it.videoId in liveIds },
+                artistCounts(live),
             ).take(room)
-        return if (fresh.isEmpty()) existing else existing + fresh
+        return if (fresh.isEmpty() && live.size == existing.size) existing else live + fresh
     }
 
     const val MAX_RADIO_ANCHORS = 8
@@ -140,10 +142,50 @@ internal object MusicRadioPlanner {
         used: Set<String>,
     ): String? = anchors.firstOrNull { it !in used }
 
+    /** How many pool songs the queue could still take; ones already queued don't count. */
+    fun appendableCount(
+        pool: List<MusicTrack>,
+        queueIds: Set<String>,
+    ): Int = pool.count { it.videoId !in queueIds }
+
+    /**
+     * How long to wait before refilling again after the queue ran out and a refill added nothing, or null
+     * once [attempt] tries are used up. Nothing else calls for a refill once the queue has ended.
+     */
+    fun stallRetryDelayMs(attempt: Int): Long? = STALL_RETRY_DELAYS_MS.getOrNull(attempt)
+
+    private val STALL_RETRY_DELAYS_MS = listOf(2_000L, 5_000L, 15_000L)
+
     /** What the queue takes next: the head of the list the user is looking at, in that order. */
     fun nextBatch(
         pool: List<MusicTrack>,
         queueIds: Set<String>,
         limit: Int,
     ): List<MusicTrack> = pool.filterNot { it.videoId in queueIds }.take(limit)
+
+    /** One similar song after every [SIMILAR_EVERY] - 1 ranked ones: about one in [SIMILAR_EVERY]. */
+    const val SIMILAR_EVERY = 4
+
+    /**
+     * Mixes [similar] songs into a [ranked] refill, leaving out any already queued, pooled
+     * ([knownIds]) or in the refill itself. Songs left over go at the end, so a short refill still
+     * carries them.
+     */
+    fun blendSimilar(
+        ranked: List<MusicTrack>,
+        similar: List<MusicTrack>,
+        knownIds: Set<String>,
+    ): List<MusicTrack> {
+        val rankedIds = ranked.mapTo(HashSet()) { it.videoId }
+        val extra = similar.distinctBy { it.videoId }.filterNot { it.videoId in knownIds || it.videoId in rankedIds }
+        if (extra.isEmpty()) return ranked
+        val blended = ArrayList<MusicTrack>(ranked.size + extra.size)
+        var next = 0
+        ranked.forEachIndexed { index, track ->
+            blended += track
+            if ((index + 1) % (SIMILAR_EVERY - 1) == 0 && next < extra.size) blended += extra[next++]
+        }
+        blended += extra.drop(next)
+        return blended
+    }
 }

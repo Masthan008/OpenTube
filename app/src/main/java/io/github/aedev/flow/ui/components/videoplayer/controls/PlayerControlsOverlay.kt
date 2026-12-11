@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aedev.flow.R
+import io.github.aedev.flow.data.local.IdleProgressBar
 import io.github.aedev.flow.data.local.PlayerOverlayPreferences
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.player.EnhancedPlayerManager
@@ -66,6 +67,16 @@ internal fun PlayerControlsOverlay(
             onScrubbingChange = actions.onScrubbingChange,
         )
     val isScrubbing = scrubController.isScrubbing
+    val fineScrub =
+        rememberFineScrubController(
+            storyboard = state.storyboard,
+            durationMs = state.duration,
+            isLive = state.isLive,
+            isPlaying = state.isPlaying,
+            positionProvider = scrubController.displayedPosition,
+            onPlayPause = actions.onPlayPause,
+            onScrubFinished = scrubController.onScrubFinished,
+        )
     val displayedPosition = scrubController.displayedPosition
     val onScrubProgress = scrubController.onScrubProgress
     val onScrubFinished = scrubController.onScrubFinished
@@ -116,39 +127,38 @@ internal fun PlayerControlsOverlay(
     // Eased rather than switched (#1065). Leaving fullscreen flips this flag immediately, but the
     // window only turns a few hundred milliseconds later, so a hard switch repainted the controls
     // with portrait insets while the window was still landscape — the seek bar visibly snapping out
-    // to the edges before anything rotated. Easing carries them across that gap instead.
+    // to the edges before anything rotated. Easing carries them across that gap instead. The eased
+    // values are functions read in the layout phase, so the ease does not recompose the overlay.
     val fullscreenSeekbarBottomPadding =
-        animatedInset(
+        rememberEasedInset(
             target =
                 when {
                     isPortraitFullscreen -> 12.dp
                     isFullscreen -> 30.dp
                     else -> 0.dp
                 },
-            label = "seekbarBottomPadding",
         )
     val bottomControlHorizontalPadding =
-        animatedInset(
+        rememberEasedInset(
             target =
                 when {
                     isPortraitFullscreen -> 16.dp
                     isFullscreen -> maxOf(56.dp, cutoutHorizontalPadding)
                     else -> 12.dp
                 },
-            label = "bottomControlPadding",
         )
-    val topControlHorizontalPadding = (bottomControlHorizontalPadding - OverlayActionIconInset).coerceAtLeast(0.dp)
+    val topControlHorizontalPadding =
+        remember(bottomControlHorizontalPadding) { { (bottomControlHorizontalPadding() - OverlayActionIconInset).coerceAtLeast(0.dp) } }
     val topControlVerticalPadding = playerTopBarVerticalPadding(isFullscreen)
     val fullscreenTopPadding = playerTopBarTopPadding(isFullscreen, isPortraitFullscreen, cutoutPadding.calculateTopPadding())
     val seekbarHorizontalPadding =
-        animatedInset(
+        rememberEasedInset(
             target =
                 if (isLandscapeFullscreen) {
                     maxOf(fullscreenSeekbarHorizontalPaddingDp.dp, cutoutHorizontalPadding)
                 } else {
                     portraitSeekbarHorizontalPaddingDp.dp
                 },
-            label = "seekbarHorizontalPadding",
         )
     val pillsRowMinHeight = if (isFullscreen) PlayerTopBarRowMinHeight else 30.dp
     val chapterMaxWidth = if (isLandscapeFullscreen) 200.dp else 96.dp
@@ -199,6 +209,8 @@ internal fun PlayerControlsOverlay(
         )
 
     val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    // No duration is the bar's live-without-a-window form: a plain band with nothing to drag.
+    val barDuration = if (state.isSeekLocked) 0L else state.duration
     // A scrub, a seek swipe, a speed boost or a pinch each clear the overlay down to the bar and what sits on it:
     // whatever the gesture is showing has the picture to itself for as long as it lasts.
     val isCleared = isScrubbing || state.isGestureReadoutActive
@@ -261,7 +273,7 @@ internal fun PlayerControlsOverlay(
                 PlayerLockedControls(
                     isOverlayVisible = isLockOverlayVisible,
                     positionProvider = displayedPosition,
-                    duration = state.duration,
+                    duration = barDuration,
                     isLive = state.isLive,
                     isFullscreen = isFullscreen,
                     showRemainingTime = state.showRemainingTime,
@@ -272,6 +284,7 @@ internal fun PlayerControlsOverlay(
                     seekbarBottomPadding = fullscreenSeekbarBottomPadding,
                     onRevealUnlock = revealLockOverlay,
                     onUnlock = actions.onTouchLockToggle,
+                    isPlaying = state.isPlaying,
                 )
             } else {
                 if (!hideControlsForLoading) {
@@ -294,6 +307,7 @@ internal fun PlayerControlsOverlay(
                             isSponsorBlockAvailable = state.isSponsorBlockAvailable,
                             isSponsorBlockOffForVideo = state.isSponsorBlockOffForVideo,
                             isCasting = state.isCasting,
+                            isSoundOnly = state.isSoundOnly,
                             isSubtitlesEnabled = state.isSubtitlesEnabled,
                             isAutoplayOn = state.autoplayEnabled,
                             isLooping = state.isLooping,
@@ -340,7 +354,7 @@ internal fun PlayerControlsOverlay(
                 if (!hideControlsForLoading) {
                     PlayerBottomBar(
                         positionProvider = displayedPosition,
-                        duration = state.duration,
+                        duration = barDuration,
                         isLive = state.isLive,
                         isFullscreen = isFullscreen,
                         isPortraitFullscreen = isPortraitFullscreen,
@@ -359,10 +373,14 @@ internal fun PlayerControlsOverlay(
                         actions = actions,
                         onScrubProgress = onScrubProgress,
                         onScrubFinished = onScrubFinished,
-                        isScrubbing = scrubController.isScrubbing,
+                        // Fine mode shows its own frames; the bar's scrub read-out would sit behind them.
+                        isScrubbing = scrubController.isScrubbing && fineScrub.session == null,
                         hidePills = isCleared,
                         isLayerVisible = isLayerOnScreen,
                         modifier = Modifier.align(Alignment.BottomCenter),
+                        onFineScrub = fineScrub.open,
+                        isPlaying = state.isPlaying,
+                        hangsBelowVideo = overlayPreferences.idleProgressBar == IdleProgressBar.BELOW_VIDEO && !isFullscreen,
                     )
                 }
 
@@ -379,7 +397,7 @@ internal fun PlayerControlsOverlay(
             visible = !isVisible && !isFullscreen && !isInitialLoading && !state.isTouchLocked,
             fadeSpec = fadeSpec,
             positionProvider = displayedPosition,
-            duration = state.duration,
+            duration = barDuration,
             isLive = state.isLive,
             content = seekbarContent,
             horizontalPadding = seekbarHorizontalPadding,
@@ -387,25 +405,8 @@ internal fun PlayerControlsOverlay(
             onScrubFinished = onScrubFinished,
             isScrubbing = scrubController.isScrubbing,
         )
-    }
-}
 
-/**
- * Eases one of the control insets between its fullscreen and windowed values (#1065).
- *
- * On an effects spec, not a spatial one: the Expressive spatial springs overshoot their target,
- * and an inset that undershoots zero on the way down is a negative padding, which Modifier.padding
- * rejects outright. The clamp keeps that true even if the theme's spec is changed later.
- */
-@Composable
-private fun animatedInset(
-    target: Dp,
-    label: String,
-): Dp {
-    val value by animateDpAsState(
-        targetValue = target,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = label,
-    )
-    return value.coerceAtLeast(0.dp)
+        FineScrubLayer(controller = fineScrub, durationMs = state.duration, onScrubProgress = onScrubProgress)
+        ChapterTickEffect(isScrubbing = isScrubbing, positionProvider = displayedPosition, chapters = state.chapters)
+    }
 }

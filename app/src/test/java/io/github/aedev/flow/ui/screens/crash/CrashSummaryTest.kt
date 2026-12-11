@@ -1,6 +1,7 @@
 package io.github.aedev.flow.ui.screens.crash
 
 import com.google.common.truth.Truth.assertThat
+import io.github.aedev.flow.utils.FlowCrashBreadcrumb
 import io.github.aedev.flow.utils.FlowCrashReportFormatter
 import io.github.aedev.flow.utils.FlowCrashReportSnapshot
 import org.junit.Test
@@ -234,7 +235,122 @@ class CrashSummaryTest {
     }
 
     @Test
+    fun `the logs keep the frame that called Flow's first frame (2378)`() {
+        val framework = (1..10).joinToString("\n") { "\tat androidx.media3.session.Frame$it.run(r8-map-id-1bc4:$it)" }
+        val summary =
+            parseCrashSummary(
+                releaseCrash(
+                    "java.lang.OutOfMemoryError: boom\n$framework\n" +
+                        "\tat io.github.aedev.flow.service.SessionPlayer.updateStateAndInformListeners(r8-map-id-1bc4:1086)\n" +
+                        "\tat io.github.aedev.flow.service.SessionPlayer.moveMediaItems(r8-map-id-1bc4:12)\n" +
+                        "\tat androidx.media3.session.MediaSessionStub.moveMediaItem(r8-map-id-1bc4:7)",
+                ),
+            )
+        val logs = URLDecoder.decode(summary.issueUrl().substringAfter("&logs="), Charsets.UTF_8.name())
+
+        assertThat(logs).contains("SessionPlayer.updateStateAndInformListeners")
+        assertThat(logs).endsWith("SessionPlayer.moveMediaItems(r8-map-id-1bc4:12)")
+        assertThat(logs).doesNotContain("MediaSessionStub")
+    }
+
+    @Test
     fun `a plain message keeps the exception's own name`() {
         assertThat(parseCrashSummary(report).headline).isEqualTo("IllegalArgumentException")
+    }
+
+    @Test
+    fun `the link carries the thread, the heap and the last steps for a memory crash (2258)`() {
+        val oom =
+            FlowCrashReportFormatter.build(
+                FlowCrashReportSnapshot(
+                    timestampMs = 0,
+                    threadName = "arch_disk_io_2",
+                    threadId = 40,
+                    exceptionClass = "java.lang.OutOfMemoryError",
+                    exceptionMessage = "Failed to allocate a 56 byte allocation",
+                    stackTrace =
+                        "java.lang.OutOfMemoryError: Failed to allocate a 56 byte allocation\n" +
+                            "\tat androidx.room.util.DBUtil.performBlocking(DBUtil.kt:30)",
+                    deviceInfo = "  App Version: 3.0.5 (20)",
+                    memoryInfo = "  Used heap: 255 MB\n  Max heap: 256 MB",
+                    breadcrumbs = (1..7).map { FlowCrashBreadcrumb(it * 1_000L, "download", "step $it", heapMb = 200L + it) },
+                ),
+            )
+
+        val url = parseCrashSummary(oom).issueUrl()
+        val context = URLDecoder.decode(url.substringAfter("&context=").substringBefore("&"), Charsets.UTF_8.name())
+
+        assertThat(context).startsWith("Thread: arch_disk_io_2 (id=40)\nHeap: 255 MB of 256 MB\nBefore the crash:\n")
+        assertThat(context).contains("download: step 7 heap=207MB")
+        assertThat(context).contains("download: step 3")
+        assertThat(context).doesNotContain("step 2")
+        assertThat(url.indexOf("&context=")).isLessThan(url.indexOf("&logs="))
+    }
+
+    private fun memoryCrash(
+        memoryInfo: String,
+        breadcrumbs: List<FlowCrashBreadcrumb>,
+    ): String =
+        FlowCrashReportFormatter.build(
+            FlowCrashReportSnapshot(
+                timestampMs = 0,
+                threadName = "main",
+                threadId = 2,
+                exceptionClass = "java.lang.OutOfMemoryError",
+                exceptionMessage = "Failed to allocate a 32 byte allocation",
+                stackTrace =
+                    "java.lang.OutOfMemoryError: Failed to allocate a 32 byte allocation\n" +
+                        "\tat android.view.DisplayEventReceiver.dispatchVsync(DisplayEventReceiver.java:260)",
+                deviceInfo = "  App Version: 3.0.5 (20)",
+                memoryInfo = memoryInfo,
+                breadcrumbs = breadcrumbs,
+            ),
+        )
+
+    @Test
+    fun `every out-of-memory crash files under one title, whatever frame it stopped in (2645)`() {
+        val url = parseCrashSummary(memoryCrash("  Used heap: 255 MB", emptyList())).issueUrl()
+
+        assertThat(url).contains("&title=%5BBug%5D%3A%20OutOfMemoryError%20%283.0.5%29&")
+    }
+
+    private fun context(report: String): String =
+        URLDecoder.decode(parseCrashSummary(report).issueUrl().substringAfter("&context=").substringBefore("&"), Charsets.UTF_8.name())
+
+    @Test
+    fun `an older heap sample leads the steps when the last five have none (2542)`() {
+        val crumbs =
+            listOf(FlowCrashBreadcrumb(500L, "heap", "heap 86/128 MB, watch 1, bufferMb 6", heapMb = 86L)) +
+                (1..6).map { FlowCrashBreadcrumb(1_000L * it, "home", "step $it", heapMb = 90L + it) }
+
+        val steps = parseCrashSummary(memoryCrash("  Used heap: 126 MB\n  Max heap: 128 MB", crumbs)).lastSteps
+
+        assertThat(steps).hasSize(5)
+        assertThat(steps.first()).contains("heap: heap 86/128 MB, watch 1, bufferMb 6")
+        assertThat(steps.last()).contains("home: step 6")
+        assertThat(steps.joinToString()).doesNotContain("step 2")
+    }
+
+    @Test
+    fun `steps that already hold a heap sample stay as they are`() {
+        val steps = listOf("a", "b", "10:00:00.000 heap: heap 90/128 MB", "c", "d", "e")
+
+        assertThat(lastStepsKeepingHeap(steps, 5)).isEqualTo(steps.takeLast(5))
+        assertThat(lastStepsKeepingHeap(listOf("a", "b"), 5)).containsExactly("a", "b").inOrder()
+    }
+
+    @Test
+    fun `the holdings line reaches the link and the newest step survives a long context`() {
+        val holdings = "  Holdings: bufferMb 31, home 120, innertube 2, progressRows 15000, sabrKb 18000, watch 1"
+        val crumbs =
+            listOf(FlowCrashBreadcrumb(500L, "heap", "heap 110/128 MB, " + "x".repeat(200), heapMb = 110L)) +
+                (1..6).map { FlowCrashBreadcrumb(1_000L * it, "video-item", "load abc step $it " + "y".repeat(120), heapMb = 110L + it) }
+
+        val context = context(memoryCrash("  Used heap: 126 MB\n  Max heap: 128 MB\n$holdings", crumbs))
+
+        assertThat(context).contains("Holdings: bufferMb 31, home 120, innertube 2, progressRows 15000, sabrKb 18000, watch 1")
+        assertThat(context).contains("heap: heap 110/128 MB")
+        assertThat(context).contains("step 6")
+        assertThat(context.length).isAtMost(700)
     }
 }

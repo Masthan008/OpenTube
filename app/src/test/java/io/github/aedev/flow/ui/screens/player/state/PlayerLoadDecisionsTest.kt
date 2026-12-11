@@ -3,6 +3,7 @@ package io.github.aedev.flow.ui.screens.player.state
 import com.google.common.truth.Truth.assertThat
 import io.github.aedev.flow.data.model.SponsorBlockSegment
 import io.github.aedev.flow.data.model.Video
+import io.github.aedev.flow.innertube.models.response.VideoChapter
 import io.github.aedev.flow.innertube.models.response.VideoHeatmap
 import io.github.aedev.flow.player.state.EnhancedPlayerState
 import io.github.aedev.flow.player.stream.StoryboardLevel
@@ -10,7 +11,6 @@ import io.mockk.mockk
 import io.mockk.unmockkAll
 import org.junit.After
 import org.junit.Test
-import org.schabi.newpipe.extractor.stream.StreamSegment
 
 /**
  * Pins the decisions a load makes before it does anything: whether it runs at all, what the screen
@@ -83,6 +83,13 @@ class PlayerLoadDecisionsTest {
     }
 
     @Test
+    fun `beginning a load drops the ended-stream flag of the video before`() {
+        val before = VideoPlayerUiState(cachedVideo = video("vid_a"), isArchivedLivestream = true)
+
+        assertThat(before.beginLoadFor("vid_b").isArchivedLivestream).isFalse()
+    }
+
+    @Test
     fun `beginning a load for a different video keeps no avatar at all`() {
         val before = VideoPlayerUiState(cachedVideo = video("vid_a").copy(channelThumbnailUrl = "avatar.jpg"))
 
@@ -142,7 +149,7 @@ class PlayerLoadDecisionsTest {
     fun `the next video starts without the chapters, curve or filmstrip of the one before`() {
         val before =
             VideoPlayerUiState(
-                chapters = listOf(StreamSegment("Intro", 0)),
+                chapters = listOf(VideoChapter("Intro", 0)),
                 heatmap = VideoHeatmap(markers = listOf(mockk()), highlights = emptyList()),
                 storyboard = listOf(mockk<StoryboardLevel>()),
             )
@@ -288,6 +295,23 @@ class PlayerLoadDecisionsTest {
     @Test
     fun `a device file never reads a watch page`() {
         assertThat(shouldLoadOnlineMetadataForLocalCopy("local_42", isOnline = true)).isFalse()
+    }
+
+    @Test
+    fun `a download playing online can switch to streaming, offline it cannot`() {
+        val download = VideoPlayerUiState(localFilePath = "/files/vid_a.mp4", localFileVideoId = "vid_a")
+
+        assertThat(download.canStreamLocalCopyOnline(isOnline = true)).isTrue()
+        assertThat(download.canStreamLocalCopyOnline(isOnline = false)).isFalse()
+    }
+
+    @Test
+    fun `a device file or a streamed video offers no switch to streaming`() {
+        val deviceFile = VideoPlayerUiState(localFilePath = "content://media/42", localFileVideoId = "local_42")
+        val streamed = VideoPlayerUiState(cachedVideo = video("vid_a"))
+
+        assertThat(deviceFile.canStreamLocalCopyOnline(isOnline = true)).isFalse()
+        assertThat(streamed.canStreamLocalCopyOnline(isOnline = true)).isFalse()
     }
 
     private fun video(id: String): Video =

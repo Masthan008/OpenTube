@@ -1,9 +1,6 @@
 package io.github.aedev.flow.ui.screens.search
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.text.input.selectAll
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +45,8 @@ import io.github.aedev.flow.ui.components.search.SearchTopBarActions
 import io.github.aedev.flow.ui.components.shared.MediaPostCommentsSheet
 import io.github.aedev.flow.ui.components.shared.quickactions.QuickActionsViewModel
 import io.github.aedev.flow.ui.components.shared.quickactions.sharedQuickActionsViewModel
+import io.github.aedev.flow.utils.canVoiceSearch
+import io.github.aedev.flow.utils.launchVoiceSearch
 
 /**
  * The route: a bar, then either what the user might be looking for or what they found.
@@ -72,12 +72,12 @@ fun SearchScreen(
     val quickActions: QuickActionsViewModel = sharedQuickActionsViewModel()
     val pagingItems = viewModel.searchResults.collectAsLazyPagingItems()
     val gridState = rememberLazyGridState()
-    OnTabReselected(FlowTab.Search.route) { gridState.animateScrollToItem(0) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
 
     val submitWith = rememberSearchSubmitter(viewModel, state, quickActions, onNewSearch)
     val submit: (String) -> Unit = { raw -> submitWith(raw, uiState.filters) }
 
+    val voiceSearchAvailable = remember(context) { canVoiceSearch(context) }
     val voiceSearchLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
@@ -96,13 +96,42 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
 
+    val firstEntry = remember { mutableStateOf(true) }
+    val typingFromTab = remember { mutableStateOf(false) }
     LaunchedEffect(showResults) {
+        val entering = firstEntry.value
+        firstEntry.value = false
+        val fromTab = typingFromTab.value
+        typingFromTab.value = false
         if (showResults) {
             focusManager.clearFocus(force = true)
             keyboard?.hide()
         } else {
-            runCatching { focusRequester.requestFocus() }
-            keyboard?.show()
+            // The tab opens the field the way the Search tab opens from elsewhere: keyboard by the setting.
+            val openKeyboard = if (fromTab) viewModel.opensKeyboard() else !entering || viewModel.opensKeyboard()
+            if (openKeyboard) {
+                runCatching { focusRequester.requestFocus() }
+                keyboard?.show()
+            }
+        }
+    }
+
+    OnTabReselected(FlowTab.Search.route) {
+        when (searchTabReselect(showResults = showResults, isTyping = state.isTyping)) {
+            SearchTabReselect.EDIT_QUERY -> {
+                state.textFieldState.edit { selectAll() }
+                typingFromTab.value = true
+                state.startTyping()
+            }
+
+            SearchTabReselect.SHOW_KEYBOARD -> {
+                runCatching { focusRequester.requestFocus() }
+                keyboard?.show()
+            }
+
+            SearchTabReselect.SCROLL_TO_TOP -> {
+                gridState.animateScrollToItem(0)
+            }
         }
     }
 
@@ -130,9 +159,15 @@ fun SearchScreen(
                 textFieldState = state.textFieldState,
                 onSearch = submit,
                 onBack = onBack,
-                onVoiceSearch = { launchVoiceSearch(context, voiceSearchLauncher::launch) },
+                onVoiceSearch =
+                    if (voiceSearchAvailable) {
+                        { launchVoiceSearch(context.getString(R.string.search_voice_prompt), voiceSearchLauncher::launch) }
+                    } else {
+                        null
+                    },
                 focusRequester = focusRequester,
                 onFieldFocused = state::startTyping,
+                privateKeyboard = state.deepFlow.active,
                 actions =
                     if (showResults) {
                         {
@@ -159,7 +194,7 @@ fun SearchScreen(
                     },
                     onHistorySelect = { item ->
                         state.textFieldState.setTextAndPlaceCursorAtEnd(item.query)
-                        submitWith(item.query, item.filters?.availableWith(state.shortsContentEnabled) ?: uiState.filters)
+                        submitWith(item.query, item.filters?.availableWith(state.shortsChipEnabled) ?: uiState.filters)
                     },
                     onFill = state.textFieldState::setTextAndPlaceCursorAtEnd,
                     onDeleteHistoryItem = state::deleteHistoryItem,
@@ -173,7 +208,7 @@ fun SearchScreen(
             SearchResultsBody(
                 viewModel = viewModel,
                 filters = uiState.filters,
-                shortsEnabled = state.shortsContentEnabled,
+                shortsEnabled = state.shortsChipEnabled,
                 isGridMode = state.isGridMode,
                 feedColumns = state.feedColumns,
                 pagingItems = pagingItems,
@@ -184,6 +219,7 @@ fun SearchScreen(
                 onPlaylistClick = onPlaylistClick,
                 onShortsQueue = onShortsQueue,
                 dismissKeyboard = state::stopTyping,
+                onSearch = submit,
             )
         }
         MediaPostCommentsSheet(
@@ -195,27 +231,12 @@ fun SearchScreen(
     if (showFilters) {
         SearchFilterDialog(
             filter = uiState.filters,
-            shortsEnabled = state.shortsContentEnabled,
+            shortsEnabled = state.shortsChipEnabled,
             onApply = {
                 showFilters = false
                 viewModel.updateFilters(it)
             },
             onDismiss = { showFilters = false },
         )
-    }
-}
-
-internal fun launchVoiceSearch(
-    context: Context,
-    launch: (Intent) -> Unit,
-) {
-    val intent =
-        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.search_voice_prompt))
-        }
-    try {
-        launch(intent)
-    } catch (_: ActivityNotFoundException) {
     }
 }

@@ -25,12 +25,14 @@ import io.github.aedev.flow.player.error.PlayerDiagnostics
 import io.github.aedev.flow.player.musicvideo.MusicVideoItems
 import io.github.aedev.flow.player.musicvideo.MusicVideoPlanner
 import io.github.aedev.flow.service.Media3MusicService
+import io.github.aedev.flow.utils.MusicPlayerUtils
 import io.github.aedev.flow.utils.await
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -41,7 +43,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.schabi.newpipe.extractor.stream.AudioStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
@@ -199,6 +200,10 @@ object EnhancedMusicPlayerManager {
 
     /** Emitted after every seek, however it was asked for, so other devices hear the new position at once. */
     private val _seekEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    // The user took a song out of the queue: the radio may now be short of songs with no song change to notice it.
+    private val _queueTrimmed = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val queueTrimmed: SharedFlow<Unit> = _queueTrimmed.asSharedFlow()
     val seekEvent: SharedFlow<Unit> = _seekEvent.asSharedFlow()
 
     // Queue
@@ -232,8 +237,6 @@ object EnhancedMusicPlayerManager {
     private val _isLiked = MutableStateFlow(false)
     val isLiked: StateFlow<Boolean> = _isLiked.asStateFlow()
 
-    // OPTIMIZED: LRU Cache for resolved stream URLs to avoid re-fetching
-    private val urlCache = android.util.LruCache<String, String>(50)
     private var pendingPlayNextMediaId: String? = null
     private var pendingPlayNextMediaIndex: Int = MusicQueuePlanner.INDEX_UNSET
 
@@ -244,7 +247,7 @@ object EnhancedMusicPlayerManager {
 
         if (idx != -1 && idx < queue.size - 1) {
             val nextTrack = queue[idx + 1]
-            if (!LocalMediaIds.isLocal(nextTrack.videoId) && urlCache.get(nextTrack.videoId) == null) {
+            if (!LocalMediaIds.isLocal(nextTrack.videoId) && MusicPlayerUtils.cachedPlayback(nextTrack.videoId) == null) {
                 scope.launch(Dispatchers.IO) {
                     try {
                         if (isDownloaded(nextTrack.videoId)) return@launch
@@ -258,43 +261,13 @@ object EnhancedMusicPlayerManager {
         }
     }
 
-    /**
-     * Resolves stream URL with caching
-     */
-    suspend fun resolveStreamUrl(videoId: String): String? {
-        // 1. Check cache
-        urlCache.get(videoId)?.let {
-            Log.d("EnhancedMusicPlayer", "Cache hit for $videoId")
-            return it
-        }
-
-        // 2. Resolve (using MusicPlayerUtils)
-        return try {
-            val playbackData =
-                io.github.aedev.flow.utils.MusicPlayerUtils
-                    .playerResponseForPlayback(videoId)
-                    .getOrNull()
-            val url = playbackData?.streamUrl
-
-            if (url != null) {
-                urlCache.put(videoId, url)
-            }
-            url
+    suspend fun resolveStreamUrl(videoId: String): String? =
+        try {
+            MusicPlayerUtils.playerResponseForPlayback(videoId).getOrNull()?.streamUrl
         } catch (e: Exception) {
             Log.e("EnhancedMusicPlayer", "Error resolving URL for $videoId", e)
             null
         }
-    }
-
-    fun invalidateResolvedStream(videoId: String) {
-        urlCache.remove(videoId)
-        Log.d("EnhancedMusicPlayer", "Invalidated resolved URL cache for $videoId")
-    }
-
-    fun clearUrlCache() {
-        urlCache.evictAll()
-        Log.d("EnhancedMusicPlayer", "Cleared all resolved URL cache entries")
-    }
 
     /** Whether a song plays from its download, whose stream then needs no warming. */
     private var isDownloaded: suspend (videoId: String) -> Boolean = { false }
@@ -401,6 +374,13 @@ object EnhancedMusicPlayerManager {
                     updatePlayerState()
                     if (playbackState == Player.STATE_ENDED) {
                     }
+                }
+
+                override fun onPlayWhenReadyChanged(
+                    playWhenReady: Boolean,
+                    reason: Int,
+                ) {
+                    updatePlayerState()
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -633,6 +613,7 @@ object EnhancedMusicPlayerManager {
                 _playerState.value.copy(
                     isPlaying = p.isPlaying,
                     isBuffering = p.playbackState == Player.STATE_BUFFERING,
+                    playWhenReady = p.playWhenReady,
                     duration = if (pendingSkip == null && p.duration > 0) p.duration else _playerState.value.duration,
                     position = if (pendingSkip == null) p.currentPosition else 0L,
                 )
@@ -705,17 +686,6 @@ object EnhancedMusicPlayerManager {
 
     fun showPlaybackWarning(message: String) {
         _playbackWarnings.tryEmit(message)
-    }
-
-    fun playTrack(
-        track: MusicTrack,
-        audioStream: AudioStream,
-        durationSeconds: Long,
-        queue: List<MusicTrack> = emptyList(),
-        startIndex: Int = -1,
-        sourceName: String? = null,
-    ) {
-        playTrack(track, audioStream.content, queue, startIndex, sourceName = sourceName)
     }
 
     fun playTrack(
@@ -817,7 +787,7 @@ object EnhancedMusicPlayerManager {
 
     /**
      * Physically rearranges the queue: the playing track is pinned to the top and everything else
-     * is randomized. Applied as individual player moves so playback never restarts or rebuffers.
+     * is randomized. The player's items are put around the playing one, so it never restarts or rebuffers.
      */
     fun shuffleQueue() {
         scope.launch {
@@ -834,20 +804,10 @@ object EnhancedMusicPlayerManager {
             _queue.value = target
             clearPendingPlayNext()
             player?.let { p ->
-                if (p.mediaItemCount == target.size) {
-                    target.forEachIndexed { targetIdx, track ->
-                        var fromIdx = -1
-                        for (i in targetIdx until p.mediaItemCount) {
-                            if (p.getMediaItemAt(i).mediaId == track.videoId) {
-                                fromIdx = i
-                                break
-                            }
-                        }
-                        if (fromIdx > targetIdx) {
-                            p.moveMediaItem(fromIdx, targetIdx)
-                        }
-                    }
-                }
+                val playerIds = List(p.mediaItemCount) { p.getMediaItemAt(it).mediaId }
+                PlaylistQueueOrder
+                    .indexOrder(playerIds, p.currentMediaItemIndex, target.map { it.videoId }, targetIndex = 0)
+                    ?.let(p::reorderAround)
             }
             queueEdited()
         }
@@ -1563,6 +1523,7 @@ object EnhancedMusicPlayerManager {
         }
         player?.let { p -> if (index < p.mediaItemCount) p.removeMediaItem(index) }
         queueEdited()
+        _queueTrimmed.tryEmit(Unit)
         return RemovedQueueTrack(removal.removedItem, index, removal.queue.items.map { it.videoId })
     }
 

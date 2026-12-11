@@ -33,7 +33,7 @@ internal fun DownloadLocationDialog(
     downloadsPath: String?,
     internalPath: String,
     onSelect: (String?) -> Unit,
-    onBrowse: () -> Unit,
+    onBrowse: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     var typing by rememberSaveable { mutableStateOf(false) }
@@ -66,7 +66,11 @@ internal fun DownloadLocationDialog(
         },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.location_dialog_subtitle))
+                Text(
+                    stringResource(
+                        if (target == DownloadTarget.MUSIC) R.string.music_download_location_summary else R.string.location_dialog_subtitle,
+                    ),
+                )
                 presets.forEach { (path, label, supporting) ->
                     FlowSelectionRow(
                         title = label,
@@ -79,13 +83,15 @@ internal fun DownloadLocationDialog(
                         },
                     )
                 }
-                FlowNavRow(
-                    title = stringResource(R.string.location_custom_saf_label),
-                    supportingText = stringResource(R.string.location_custom_saf_desc),
-                    leadingIcon = Icons.Outlined.CreateNewFolder,
-                    showChevron = false,
-                    onClick = onBrowse,
-                )
+                onBrowse?.let { browse ->
+                    FlowNavRow(
+                        title = stringResource(R.string.location_custom_saf_label),
+                        supportingText = stringResource(R.string.location_custom_saf_desc),
+                        leadingIcon = Icons.Outlined.CreateNewFolder,
+                        showChevron = false,
+                        onClick = browse,
+                    )
+                }
                 FlowNavRow(
                     title = stringResource(R.string.location_custom_manual_label),
                     supportingText = stringResource(R.string.location_custom_manual_desc),

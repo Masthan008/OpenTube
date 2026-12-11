@@ -18,11 +18,18 @@ import io.github.aedev.flow.data.local.entity.DownloadItemStatus
 import io.github.aedev.flow.data.local.entity.DownloadWithItems
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.data.video.downloader.request.DownloadRequest
+import io.github.aedev.flow.data.video.downloader.tags.DownloadChapters
+import io.github.aedev.flow.data.video.downloader.tags.toVideoChapters
+import io.github.aedev.flow.data.video.downloader.work.DownloadFailure
+import io.github.aedev.flow.data.video.downloader.work.DownloadFailureMemory
 import io.github.aedev.flow.data.video.downloader.work.DownloadStaging
+import io.github.aedev.flow.data.video.downloader.work.DownloadWaitReason
+import io.github.aedev.flow.data.video.downloader.work.DownloadWaits
 import io.github.aedev.flow.data.video.storage.DownloadDestination
 import io.github.aedev.flow.data.video.storage.DownloadFiles
 import io.github.aedev.flow.data.video.storage.DownloadLocation
 import io.github.aedev.flow.data.video.storage.resolveDownloadDestination
+import io.github.aedev.flow.innertube.models.response.VideoChapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,6 +57,9 @@ data class DownloadProgressUpdate(
     val totalBytes: Long,
     val status: DownloadItemStatus,
     val isMerging: Boolean = false,
+    val waitingFor: DownloadWaitReason? = null,
+    val storageShortBy: Long = 0L,
+    val failure: DownloadFailure? = null,
 ) {
     val progress: Float
         get() = if (totalBytes > 0) downloadedBytes.toFloat() / totalBytes.toFloat() else 0f
@@ -66,6 +76,8 @@ data class DownloadedVideo(
     val downloadId: Long = -1,
     val quality: String = "Unknown",
     val isAudioOnly: Boolean = false,
+    val loudnessGainDb: Float? = null,
+    val chapters: List<VideoChapter> = emptyList(),
 )
 
 /**
@@ -80,6 +92,7 @@ class VideoDownloadManager
         private val downloadDao: DownloadDao,
         private val offlineSubtitleStore: OfflineSubtitleStore,
         private val preferences: PlayerPreferences,
+        private val waits: DownloadWaits,
     ) {
         companion object {
             private const val TAG = "VideoDownloadManager"
@@ -122,7 +135,12 @@ class VideoDownloadManager
         private val _progressUpdates = MutableSharedFlow<DownloadProgressUpdate>(extraBufferCapacity = 64)
         val progressUpdates: SharedFlow<DownloadProgressUpdate> = _progressUpdates.asSharedFlow()
 
+        private val failureMemory = DownloadFailureMemory()
+
+        fun lastFailures(): Map<String, DownloadFailure> = failureMemory.snapshot()
+
         fun emitProgress(update: DownloadProgressUpdate) {
+            failureMemory.record(update.videoId, update.failure)
             _progressUpdates.tryEmit(update)
         }
 
@@ -169,10 +187,10 @@ class VideoDownloadManager
         /** App-private working space for downloads in progress, never visible to other apps. */
         fun stagingDirectory(): File = File(context.getExternalFilesDir(null) ?: context.filesDir, STAGING_DIR).apply { mkdirs() }
 
-        /** The folder the user chose for a music or a video download. */
-        suspend fun savedLocation(isMusic: Boolean): DownloadLocation =
+        /** The folder the user chose for an audio or a video download. */
+        suspend fun savedLocation(isAudio: Boolean): DownloadLocation =
             DownloadLocation.forDownload(
-                isMusic = isMusic,
+                isAudio = isAudio,
                 video = preferences.downloadLocation.first(),
                 music = preferences.musicDownloadLocation.first(),
             )
@@ -195,14 +213,24 @@ class VideoDownloadManager
                 if (fileType == DownloadFileType.AUDIO) {
                     publicDirectory(Environment.DIRECTORY_MUSIC, AUDIO_DIR)?.let(::add)
                     publicDirectory(Environment.DIRECTORY_DOWNLOADS, AUDIO_DIR)?.let(::add)
+                    legacyMediaDirectory(AUDIO_DIR)?.let(::add)
                     context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)?.let { add(File(it, AUDIO_DIR)) }
                 } else {
                     publicDirectory(Environment.DIRECTORY_DOWNLOADS, VIDEO_DIR)?.let(::add)
                     if (hasAllFilesAccess()) publicDirectory(Environment.DIRECTORY_MOVIES, VIDEO_DIR)?.let(::add)
+                    legacyMediaDirectory(VIDEO_DIR)?.let(::add)
                     context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)?.let { add(File(it, VIDEO_DIR)) }
                 }
                 add(File(context.filesDir, INTERNAL_DIR))
             }
+
+        /**
+         * Below Android 11 the public folders need a write grant. Without one, the app's media folder still
+         * shows in Local media and galleries, which its private folder does not.
+         */
+        @Suppress("DEPRECATION")
+        private fun legacyMediaDirectory(folder: String): File? =
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) context.externalMediaDirs.firstOrNull()?.let { File(it, folder) } else null
 
         private fun publicDirectory(
             type: String,
@@ -310,6 +338,17 @@ class VideoDownloadManager
             downloadDao.updateSponsorBlockData(videoId, json)
         }
 
+        /** Keeps [chapters] with a finished download that has none yet; its file keeps whatever it was tagged with. */
+        suspend fun saveChapters(
+            videoId: String,
+            chapters: List<VideoChapter>,
+        ) {
+            val kept = DownloadChapters.from(chapters).ifEmpty { return }
+            val request = DownloadRequest.decode(downloadDao.getDownloadByVideoId(videoId)?.requestJson) ?: return
+            if (request.tags.chapters.isNotEmpty()) return
+            downloadDao.updateRequest(videoId, request.copy(tags = request.tags.copy(chapters = kept)).encode())
+        }
+
         /** Retrieve the stored SponsorBlock segments JSON, or null if not available. */
         suspend fun getSponsorBlockData(videoId: String): String? = downloadDao.getSponsorBlockData(videoId)
 
@@ -323,8 +362,16 @@ class VideoDownloadManager
                     .getDownloadWithItems(videoId)
                     ?.takeIf { it.overallStatus == DownloadItemStatus.COMPLETED && !it.isAudioOnly }
                     ?.takeIf { download -> download.primaryFilePath?.let { DownloadFiles.exists(context, it) } == true }
-                    ?.let(::toDownloadedVideo)
+                    ?.let { download -> toDownloadedVideo(download).copy(chapters = storedChapters(download)) }
             }
+
+        private fun storedChapters(download: DownloadWithItems): List<VideoChapter> =
+            DownloadRequest
+                .decode(download.download.requestJson)
+                ?.tags
+                ?.chapters
+                .orEmpty()
+                .toVideoChapters()
 
         /** Path of the finished video download of [videoId] when its file is still on disk. */
         suspend fun localCopyPath(videoId: String): String? = findLocalCopy(videoId)?.filePath
@@ -373,6 +420,8 @@ class VideoDownloadManager
                     recentlyDeletedPaths.addAll(filePaths)
 
                     downloadDao.deleteDownload(videoId)
+                    // Before returning: a re-download queued right after reuses these staging names.
+                    DownloadStaging(stagingDirectory(), videoId).clear()
 
                     ioScope.launch {
                         val left = mutableListOf<String>()
@@ -397,7 +446,7 @@ class VideoDownloadManager
                             }
                         }
                         offlineSubtitleStore.delete(videoId)
-                        DownloadStaging(stagingDirectory(), videoId).clear()
+                        waits.releaseStorage()
                     }
                     true
                 } catch (e: Exception) {
@@ -498,6 +547,7 @@ class VideoDownloadManager
                 downloadId = dwi.download.createdAt,
                 quality = dwi.items.firstOrNull()?.quality ?: "Unknown",
                 isAudioOnly = dwi.isAudioOnly,
+                loudnessGainDb = dwi.items.firstNotNullOfOrNull { it.loudnessGainDb },
             )
 
         /** Generate a safe filename from title and quality.

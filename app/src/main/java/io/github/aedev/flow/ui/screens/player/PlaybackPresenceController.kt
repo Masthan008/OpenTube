@@ -35,7 +35,7 @@ internal class PlaybackPresenceController(
     private val ioDispatcher: CoroutineDispatcher,
     private val resumePlayback: (Video) -> Unit,
     private val savedQueue: suspend () -> SavedVideoQueue?,
-    private val resumeQueue: (videos: List<Video>, index: Int, title: String?) -> Unit,
+    private val resumeQueue: (SavedVideoQueue) -> Unit,
 ) {
     // The queue the restored video was playing in, so resuming it carries on with the rest.
     private var restoredQueue: SavedVideoQueue? = null
@@ -87,6 +87,7 @@ internal class PlaybackPresenceController(
     fun resumeRestoredSession(stayMini: Boolean) {
         val video = uiState.value.cachedVideo ?: return
         if (!uiState.value.isRestoredSession) return
+        playerManager.holdSoundOnly(false)
         uiState.update {
             it.copy(
                 isRestoredSession = false,
@@ -96,7 +97,7 @@ internal class PlaybackPresenceController(
         }
         val queue = restoredQueue
         restoredQueue = null
-        if (queue != null) resumeQueue(queue.videos, queue.index, queue.title) else resumePlayback(video)
+        if (queue != null) resumeQueue(queue) else resumePlayback(video)
         armFullscreenOpen(null)
     }
 
@@ -118,16 +119,7 @@ internal class PlaybackPresenceController(
 
     /** @param explicit the Background button: playback then outlives leaving the app whatever the Background play setting says. */
     fun startBackgroundPlayback(explicit: Boolean = true) {
-        val state = uiState.value
-        val video = state.cachedVideo ?: GlobalPlayerState.currentVideo.value ?: return
-        playerManager.startBackgroundService(
-            videoId = video.id,
-            title = video.title,
-            channel = video.channelName,
-            thumbnail = video.thumbnailUrl,
-        )
-        if (explicit) GlobalPlayerState.setExplicitBackgroundPlaybackActive(true)
-        playerManager.continueVideoPlaybackInBackground()
+        if (!goSoundOnly(explicit)) return
         uiState.update {
             it.copy(
                 shouldDismissPlayer = true,
@@ -136,8 +128,32 @@ internal class PlaybackPresenceController(
         }
     }
 
+    /**
+     * The player's headphones switch: the open player goes on as sound only, in the same session,
+     * and like the Background button it keeps playing when the app is left.
+     */
+    fun playSoundOnlyHere() {
+        if (!goSoundOnly(explicit = true)) return
+        uiState.update { it.copy(isBackgroundPlaybackMode = true) }
+    }
+
+    private fun goSoundOnly(explicit: Boolean): Boolean {
+        val video = uiState.value.cachedVideo ?: GlobalPlayerState.currentVideo.value ?: return false
+        playerManager.startBackgroundService(
+            videoId = video.id,
+            title = video.title,
+            channel = video.channelName,
+            thumbnail = video.thumbnailUrl,
+        )
+        if (explicit) GlobalPlayerState.setExplicitBackgroundPlaybackActive(true)
+        playerManager.holdSoundOnly(true)
+        playerManager.continueVideoPlaybackInBackground()
+        return true
+    }
+
     fun showVideoPlayer() {
         GlobalPlayerState.setExplicitBackgroundPlaybackActive(false)
+        playerManager.holdSoundOnly(false)
         playerManager.restoreVideoOutput()
         uiState.update {
             it.copy(

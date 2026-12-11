@@ -10,7 +10,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.data.local.GestureOverlayStyle
+import io.github.aedev.flow.data.local.SeekIndicatorStyle
 import io.github.aedev.flow.data.local.SpeedSwipeSide
+import io.github.aedev.flow.player.stream.StoryboardLevel
 import io.github.aedev.flow.ui.components.shared.BrightnessOverlay
 import io.github.aedev.flow.ui.components.shared.SpeedSwipeOverlay
 import io.github.aedev.flow.ui.components.shared.VolumeOverlay
@@ -24,11 +26,13 @@ private val HudTopInset = 12.dp
 fun PlayerGestureOverlays(
     screenState: PlayerScreenState,
     allowVolumeBoost: Boolean,
-    speedBoostSpeed: Float,
+    speedBoostSpeed: () -> Float,
     style: GestureOverlayStyle,
     seekZoneFraction: Float,
     speedSwipeSide: SpeedSwipeSide,
     modifier: Modifier = Modifier,
+    seekIndicatorStyle: SeekIndicatorStyle = SeekIndicatorStyle.DOME,
+    storyboard: List<StoryboardLevel> = emptyList(),
 ) {
     // Force LTR so CenterStart/CenterEnd always map to physical left/right,
     // regardless of the device's system language direction.
@@ -50,6 +54,7 @@ fun PlayerGestureOverlays(
                 zoneFraction = seekZoneFraction,
                 chapterSkip = screenState.chapterSkip,
                 showChapterSkip = screenState.showChapterSkip,
+                style = seekIndicatorStyle,
                 modifier = Modifier.align(Alignment.Center),
             )
 
@@ -89,20 +94,29 @@ fun PlayerGestureOverlays(
                     },
             )
 
-            // Like the level bars, the speed bar reads out opposite the thumb doing the swiping.
+            // Like the level bars, the speed bar reads out opposite the thumb doing the swiping; a
+            // two-finger swipe has no such side, so its bar sits in the middle.
             SpeedSwipeOverlay(
                 isVisible = screenState.showSpeedSwipeOverlay,
                 speed = { screenState.speedSwipeLevel },
                 style = style,
                 modifier =
-                    if (isVertical) {
-                        Modifier
-                            .align(if (speedSwipeSide == SpeedSwipeSide.RIGHT) Alignment.CenterStart else Alignment.CenterEnd)
-                            .padding(horizontal = edgeInset)
-                    } else {
-                        Modifier
-                            .align(centredAlignment)
-                            .padding(top = centredTopInset)
+                    when {
+                        isVertical && screenState.speedSwipeCentred -> {
+                            Modifier.align(Alignment.Center)
+                        }
+
+                        isVertical -> {
+                            Modifier
+                                .align(if (speedSwipeSide == SpeedSwipeSide.RIGHT) Alignment.CenterStart else Alignment.CenterEnd)
+                                .padding(horizontal = edgeInset)
+                        }
+
+                        else -> {
+                            Modifier
+                                .align(centredAlignment)
+                                .padding(top = centredTopInset)
+                        }
                     },
             )
 
@@ -110,6 +124,8 @@ fun PlayerGestureOverlays(
                 isVisible = screenState.isSeekDragging,
                 targetMs = { screenState.seekDragTargetMs },
                 deltaMs = { screenState.seekDragDeltaMs },
+                cancelArmed = screenState.isSeekCancelArmed,
+                storyboard = storyboard,
                 modifier = Modifier.align(Alignment.Center),
             )
 

@@ -31,21 +31,22 @@ fun secretValue(
         ?: System.getenv(environment)
         ?: ""
 
-// The in-app picker lists the same languages AGP writes into the generated locale config: every
-// values folder that carries a strings.xml, so a new Weblate language shows up in both at once.
-fun translatedLocaleTags(): List<String> =
+// Every values folder that carries a strings.xml, as its resource qualifier (pt-rBR, b+yue+Hant).
+// The in-app picker, the generated locale config and the APK's resources all follow this list, so a
+// new Weblate language shows up in all three at once.
+fun translatedLocaleQualifiers(): List<String> =
     file("src/main/res")
         .listFiles()
         .orEmpty()
-        .filter { it.isDirectory && it.resolve("strings.xml").exists() }
-        .mapNotNull { dir ->
-            val qualifier = dir.name.removePrefix("values-")
-            when {
-                qualifier == dir.name -> null
-                qualifier.startsWith("b+") -> qualifier.removePrefix("b+").replace('+', '-')
-                Regex("[a-z]{2,3}(-r[A-Z]{2})?").matches(qualifier) -> qualifier.replace("-r", "-")
-                else -> null
-            }
+        .filter { it.isDirectory && it.resolve("strings.xml").exists() && it.name.startsWith("values-") }
+        .map { it.name.removePrefix("values-") }
+        .filter { it.startsWith("b+") || Regex("[a-z]{2,3}(-r[A-Z]{2})?").matches(it) }
+        .sorted()
+
+fun translatedLocaleTags(): List<String> =
+    translatedLocaleQualifiers()
+        .map { qualifier ->
+            if (qualifier.startsWith("b+")) qualifier.removePrefix("b+").replace('+', '-') else qualifier.replace("-r", "-")
         }.map { if (it == "in" || it.startsWith("in-")) "id" + it.removePrefix("in") else it }
         .sorted()
 
@@ -59,8 +60,8 @@ android {
         applicationId = "io.github.masthan008.opentube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "3.2.5"
+        versionCode = 29
+        versionName = "3.3.0"
 
         buildConfigField("int", "NIGHTLY_RUN", "0")
         buildConfigField("String", "APP_LANGUAGE_TAGS", "\"${(listOf("en") + translatedLocaleTags()).joinToString(",")}\"")
@@ -116,6 +117,8 @@ android {
 
     androidResources {
         generateLocaleConfig = true
+        // Libraries bring their own strings in about 90 languages; the app ships only the ones it is translated into.
+        localeFilters += listOf("en") + translatedLocaleQualifiers()
     }
 
     signingConfigs {
@@ -151,6 +154,8 @@ android {
             isDebuggable = true
             isMinifyEnabled = false
             isShrinkResources = false
+            // `-Pflow.unitTestCoverage` turns on JaCoCo for the unit tests (createGithubDebugUnitTestCoverageReport).
+            enableUnitTestCoverage = providers.gradleProperty("flow.unitTestCoverage").isPresent
         }
         release {
             buildConfigField("String", "UPDATE_CHANNEL", "\"stable\"")
@@ -212,6 +217,8 @@ android {
                     "/META-INF/INDEX.LIST",
                     "/META-INF/DEPENDENCIES",
                     "/META-INF/*.version",
+                    "org/bouncycastle/**/*.properties",
+                    "DebugProbesKt.bin",
                 )
         }
     }
@@ -229,15 +236,37 @@ android {
     }
 }
 
-// JVM tests load Conscrypt's desktop build, which has the same API but native code for the host.
-configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
-    exclude(group = "org.conscrypt", module = "conscrypt-android")
-}
+// Robolectric fetches its Android image from Maven Central inside each test JVM, and CI runs kept
+// failing on HTTP 429 there. Gradle resolves it instead (from the mirror in settings.gradle.kts, cached
+// on the runners), and the tests read it offline; a test on any other SDK fails at once.
+val robolectricAndroidAll by configurations.creating { isTransitive = false }
+dependencies { robolectricAndroidAll(libs.robolectric.android.all) }
+val robolectricJarsDir = layout.buildDirectory.dir("robolectric-jars")
+val robolectricJars =
+    tasks.register<Sync>("robolectricJars") {
+        from(robolectricAndroidAll)
+        into(robolectricJarsDir)
+    }
 
 tasks.withType<Test>().configureEach {
+    inputs.files(robolectricJars)
+    val jarsDir = robolectricJarsDir.map { it.asFile.absolutePath }
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf("-Drobolectric.offline=true", "-Drobolectric.dependency.dir=${jarsDir.get()}")
+        },
+    )
     maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
     // `-Dflow.fuzz.cases=N` and `-Dflow.fuzz.seed=S` reach the property tests.
     for (name in listOf("flow.fuzz.cases", "flow.fuzz.seed")) providers.systemProperty(name).orNull?.let { systemProperty(name, it) }
+    // A failure's cause, e.g. what an earlier test leaked into runTest, otherwise only reaches the HTML report.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
+
+// kotlin-reflect comes in through ktor-server-core, which only reaches it in development mode, and
+// stdlib routes every ::class through it once it is on the classpath. MockK needs it, so tests keep it.
+configurations.matching { it.name.endsWith("ReleaseRuntimeClasspath") || it.name.endsWith("NightlyRuntimeClasspath") }.configureEach {
+    exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
 }
 
 // One profile for every shipped variant: foss, nightly and github run the same startup code, and
@@ -296,6 +325,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigationevent)
 
     // --- Compose (Using BOM is best practice) ---
     implementation(platform(libs.androidx.compose.bom))
@@ -320,9 +350,6 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.biometric.compose)
 
-    // --- Layouts ---
-    implementation(libs.androidx.constraintlayout.compose)
-
     // --- Image Loading ---
     implementation(libs.coil.compose)
     implementation(libs.compose.reorderable)
@@ -337,10 +364,12 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
 
     // --- Data & Network ---
-    implementation(libs.newpipe.extractor)
 
     // Networking
     implementation(libs.okhttp)
+
+    // The player script's signature and n functions, run without a WebView or JS engine
+    implementation(libs.quackjs)
 
     // Ktor (Managed in libs.versions.toml)
     implementation(libs.ktor.client.core)
@@ -365,9 +394,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.gson)
 
-    // conscrypt for OkHttp TLS support on older Android versions, and HPKE for linked devices
-    implementation(libs.conscrypt.android)
-    // Linked devices: Ed25519 and X25519 (Conscrypt can't derive a public key from a seed), recovery words
+    // Linked devices: Ed25519, X25519 and HPKE, recovery words
     implementation(libs.bouncycastle.bcprov)
     implementation(libs.kotlin.bip39)
 
@@ -405,7 +432,6 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     implementation(libs.brotli)
-    implementation(libs.re2j)
 
     // --- Baseline profiles ---
     // Runtime installer for the merged baseline profile. AGP merges profiles shipped inside
@@ -421,9 +447,11 @@ dependencies {
 
     // --- Testing ---
     testImplementation(libs.junit)
+    // A second HPKE implementation the epoch-key wrap is checked against
     testImplementation(libs.conscrypt.openjdk.uber)
     testImplementation(libs.kxml2)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.ktor.client.mock)
     testImplementation(libs.mockk)
     testImplementation(libs.truth)
     // Han word breaker for tests; the JDK breaker does not split Han runs.

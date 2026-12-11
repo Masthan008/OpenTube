@@ -37,4 +37,31 @@ class AutoArtworkUrlTest {
         assertThat(AutoArtworkProvider.artworkUriString("https://example.com/a.jpg")).isNull()
         assertThat(AutoArtworkProvider.artworkUriString("")).isNull()
     }
+
+    @Test
+    fun `without a car every version carries the web address`() {
+        val web = "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+
+        listOf(26, 30, 31, 34, 36).forEach { sdk ->
+            assertThat(AutoArtworkProvider.sessionArtworkUriString(web, sdk, carConnected = false)).isEqualTo(web)
+        }
+    }
+
+    @Test
+    fun `with a car the session carries the car's content form, except on android 11`() {
+        val web = "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+
+        listOf(26, 29, 31, 34, 36).forEach { sdk ->
+            assertThat(AutoArtworkProvider.sessionArtworkUriString(web, sdk, carConnected = true)).startsWith(prefix)
+        }
+        assertThat(AutoArtworkProvider.sessionArtworkUriString(web, sdkInt = 30, carConnected = true)).isEqualTo(web)
+    }
+
+    @Test
+    fun `anything the provider cannot wrap stays as it is`() {
+        listOf("https://example.com/a.jpg", "content://media/external/audio/albumart/12").forEach { url ->
+            assertThat(AutoArtworkProvider.sessionArtworkUriString(url, sdkInt = 31, carConnected = true)).isEqualTo(url)
+            assertThat(AutoArtworkProvider.sessionArtworkUriString(url, sdkInt = 31, carConnected = false)).isEqualTo(url)
+        }
+    }
 }

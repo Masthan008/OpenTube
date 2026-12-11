@@ -33,6 +33,15 @@ internal object IntegrationsIndex {
             revealVia = sponsorBlock.key,
             destination = page,
         )
+    val startOff =
+        SettingEntry(
+            key = "integrations.sponsorblock.start_off",
+            title = R.string.sb_start_off_title,
+            summary = R.string.sb_start_off_summary,
+            section = R.string.player_settings_sponsorblock,
+            revealVia = sponsorBlock.key,
+            destination = page,
+        )
     val skipNotice =
         SettingEntry(
             key = "integrations.sponsorblock.skip_notice",
@@ -113,6 +122,15 @@ internal object IntegrationsIndex {
             key = "integrations.ai_music.block",
             title = R.string.ai_music_block_title,
             summary = R.string.ai_music_block_summary,
+            keywords = R.string.settings_keywords_ai_list,
+            section = R.string.ai_list_title,
+            destination = page,
+        )
+    val aiHidden =
+        SettingEntry(
+            key = "integrations.ai_list.hidden",
+            title = R.string.ai_hidden_title,
+            summary = R.string.ai_hidden_summary,
             keywords = R.string.settings_keywords_ai_list,
             section = R.string.ai_list_title,
             destination = page,
@@ -200,6 +218,7 @@ internal object IntegrationsIndex {
         listOf(
             sponsorBlock,
             segments,
+            startOff,
             skipNotice,
             skipButtonStyle,
             contribute,
@@ -211,6 +230,7 @@ internal object IntegrationsIndex {
             aiListBlock,
             aiListWarn,
             aiMusicBlock,
+            aiHidden,
             aiListServer,
             aiListSource,
             aiMusicSoulSource,

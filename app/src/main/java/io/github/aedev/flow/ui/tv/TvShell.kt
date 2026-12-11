@@ -14,11 +14,11 @@ import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +46,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.data.music.model.MusicTrack
+import io.github.aedev.flow.player.queue.QueuePageSource
 import io.github.aedev.flow.ui.TabScrollEventBus
 import io.github.aedev.flow.ui.components.layout.FlowBottomInsets
 import io.github.aedev.flow.ui.components.layout.LocalFlowBottomInsets
@@ -53,10 +54,7 @@ import io.github.aedev.flow.ui.components.settings.SettingsTarget
 import io.github.aedev.flow.ui.components.shared.MediaMiniBarDefaults
 import io.github.aedev.flow.ui.screens.home.HomeViewModel
 import io.github.aedev.flow.ui.screens.music.MusicPlayerViewModel
-import io.github.aedev.flow.ui.screens.music.MusicViewModel
 import io.github.aedev.flow.ui.screens.playon.LocalPlayOn
-import io.github.aedev.flow.ui.screens.search.SearchViewModel
-import io.github.aedev.flow.ui.screens.subscriptions.SubscriptionsViewModel
 import io.github.aedev.flow.ui.tv.components.TvNavRail
 import io.github.aedev.flow.ui.tv.components.TvRailProfile
 import io.github.aedev.flow.ui.tv.components.railFocusDirection
@@ -79,12 +77,9 @@ fun TvShell(
     navigation: TvNavigation,
     navController: NavHostController,
     homeViewModel: HomeViewModel,
-    musicViewModel: MusicViewModel,
     musicPlayerViewModel: MusicPlayerViewModel,
-    subscriptionsViewModel: SubscriptionsViewModel,
-    searchViewModel: SearchViewModel,
     onPlayVideo: (Video) -> Unit,
-    onPlayPlaylist: (videos: List<Video>, startIndex: Int, title: String, shuffle: Boolean) -> Unit,
+    onPlayPlaylist: (videos: List<Video>, startIndex: Int, title: String, shuffle: Boolean, more: QueuePageSource?) -> Unit,
     onPlayVideoId: (String) -> Unit,
     activeMusicTrack: MusicTrack?,
     onExpandMusic: () -> Unit,
@@ -98,11 +93,8 @@ fun TvShell(
     val currentRoute = backStackEntry?.destination?.route
     val rootRoutes = navigation.rootRoutes
     val isOnDetailRoute = currentRoute != null && currentRoute !in rootRoutes
-    var lastRoot by rememberSaveable { mutableStateOf(navigation.startTab.route) }
-    LaunchedEffect(currentRoute) {
-        if (currentRoute != null && currentRoute in rootRoutes) lastRoot = currentRoute
-    }
-    val currentRoot = currentRoute?.takeIf { it in rootRoutes } ?: lastRoot
+    val backStack by navController.currentBackStack.collectAsState()
+    val currentRoot = remember(backStack, navigation) { navigation.ownerRoot(backStack.map { it.destination.route }) }
     val miniPlayerShown = rememberUpdatedState(activeMusicTrack != null)
     val playOn = LocalPlayOn.current
     val elsewhere = playOn?.elsewhere?.collectAsStateWithLifecycle()?.value
@@ -156,7 +148,7 @@ fun TvShell(
 
     fun selectRoot(route: String) {
         val shownRoute = shownRoute()
-        val shownRoot = shownRoute?.takeIf { it in latestNavigation.rootRoutes } ?: lastRoot
+        val shownRoot = latestNavigation.ownerRoot(navController.currentBackStack.value.map { it.destination.route })
         val popped =
             when {
                 route == shownRoute -> {
@@ -223,10 +215,7 @@ fun TvShell(
                     navController = navController,
                     startRoute = navigation.startTab.route,
                     homeViewModel = homeViewModel,
-                    musicViewModel = musicViewModel,
                     musicPlayerViewModel = musicPlayerViewModel,
-                    subscriptionsViewModel = subscriptionsViewModel,
-                    searchViewModel = searchViewModel,
                     onPlayVideo = onPlayVideo,
                     onPlayPlaylist = onPlayPlaylist,
                     onPlayVideoId = onPlayVideoId,

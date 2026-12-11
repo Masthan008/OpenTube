@@ -3,8 +3,11 @@ package io.github.aedev.flow.ui.screens.search
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import com.google.common.truth.Truth.assertThat
+import io.github.aedev.flow.data.contentfilter.MembersOnlyFilter
+import io.github.aedev.flow.data.engagement.HiddenContentStore
 import io.github.aedev.flow.data.local.ContentType
 import io.github.aedev.flow.data.local.Duration
+import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.PrivacyGate
 import io.github.aedev.flow.data.local.SearchFilter
 import io.github.aedev.flow.data.local.SearchHistoryRepository
@@ -17,11 +20,13 @@ import io.github.aedev.flow.data.shorts.queue.ShortsQueueHandoff
 import io.github.aedev.flow.innertube.pages.search.SearchSuggestion
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.runs
 import io.mockk.unmockkAll
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -39,6 +44,7 @@ class SearchViewModelTest {
     private val suggestions: SearchSuggestionsRepository = mockk(relaxed = true)
     private val context: Context = mockk(relaxed = true)
     private val history: SearchHistoryRepository = mockk(relaxed = true)
+    private val preferences: PlayerPreferences = mockk(relaxed = true)
 
     private var deepFlow = false
     private val privacyGate =
@@ -58,9 +64,11 @@ class SearchViewModelTest {
             mockk(relaxed = true),
             mockk(relaxed = true),
             mockk(relaxed = true),
-            mockk(relaxed = true),
+            preferences,
             privacyGate,
             savedState,
+            HiddenContentStore(CoroutineScope(Dispatchers.Unconfined)),
+            MembersOnlyFilter(flowOf(false), CoroutineScope(Dispatchers.Unconfined)),
         )
 
     @Before
@@ -77,6 +85,16 @@ class SearchViewModelTest {
         Dispatchers.resetMain()
         unmockkAll()
     }
+
+    @Test
+    fun `search opens the keyboard only while the setting is on`() =
+        runTest(testDispatcher) {
+            every { preferences.searchAutoKeyboard } returns flowOf(false)
+            assertThat(viewModel().opensKeyboard()).isFalse()
+
+            every { preferences.searchAutoKeyboard } returns flowOf(true)
+            assertThat(viewModel().opensKeyboard()).isTrue()
+        }
 
     @Test
     fun `initial ui state has an empty query and no narrowing`() {
@@ -195,6 +213,24 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `searching exactly keeps the filters, survives a filter change and ends with a new search`() =
+        runTest(testDispatcher) {
+            val viewModel = viewModel()
+            val filters = SearchFilter(uploadDate = UploadDate.TODAY)
+            viewModel.search("minecarft speedrun", filters)
+
+            viewModel.searchExactly("minecarft speedrun")
+            assertThat(viewModel.uiState.value.exactQuery).isTrue()
+            assertThat(viewModel.uiState.value.filters).isEqualTo(filters)
+
+            viewModel.updateFilters(filters.copy(contentType = ContentType.VIDEOS))
+            assertThat(viewModel.uiState.value.exactQuery).isTrue()
+
+            viewModel.search("minecraft speedrun")
+            assertThat(viewModel.uiState.value.exactQuery).isFalse()
+        }
+
+    @Test
     fun `suggestions come from the one suggestions repository`() =
         runTest {
             val expected = listOf(SearchSuggestion("kotlin tutorial"), SearchSuggestion("kotlin android"))
@@ -207,11 +243,11 @@ class SearchViewModelTest {
         }
 
     @Test
-    fun `a suggestions failure leaves the field usable`() =
+    fun `a failed suggestions request reports no rows rather than an empty list`() =
         runTest {
-            coEvery { suggestions.suggestions(any()) } throws IllegalStateException("offline")
+            coEvery { suggestions.suggestions(any()) } returns null
 
-            assertThat(viewModel().getSearchSuggestions("kotlin")).isEmpty()
+            assertThat(viewModel().getSearchSuggestions("kotlin")).isNull()
         }
 
     @Test

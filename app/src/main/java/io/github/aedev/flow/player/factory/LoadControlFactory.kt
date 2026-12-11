@@ -9,6 +9,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.upstream.DefaultAllocator
 import io.github.aedev.flow.data.local.BufferDurations
 import io.github.aedev.flow.data.local.BufferProfile
+import io.github.aedev.flow.platform.memory.DeviceTier
 import io.github.aedev.flow.player.config.PlayerConfig
 
 /**
@@ -25,7 +26,19 @@ object LoadControlFactory {
     private const val BYTES_PER_MB = 1024L * 1024L
     private const val SKIP_TAIL_START_MS = 250
     private const val SKIP_TAIL_SPARE_MS = 3_000
+    private const val MIN_NEXT_VIDEO_PRELOAD_MS = 2_000L
+    private const val NEXT_VIDEO_PRELOAD_MARGIN_MS = 500L
     private val StockMaxBufferMs = BufferProfile.entries.maxOf { it.maxBuffer }
+
+    /** The main video player's buffer as last built, for crash breadcrumbs. */
+    @Volatile
+    var videoBufferSummary: String = "unknown"
+        private set
+
+    /** The main video player's target buffer as last built, 0 until one is. */
+    @Volatile
+    var videoTargetBufferBytes: Int = 0
+        private set
 
     /**
      * Main video player: stored user preferences, re-capped against what this device's heap can
@@ -59,6 +72,8 @@ object LoadControlFactory {
                 "rebuffer=${buffers.rebufferMs}ms, target=${budget.targetBufferBytes / 1024 / 1024}MB, " +
                 "back=${budget.backBufferMs}ms, heap=${memoryClassMb}MB",
         )
+        videoBufferSummary = "min=${buffers.minMs}ms target=${budget.targetBufferBytes / BYTES_PER_MB}MB"
+        videoTargetBufferBytes = budget.targetBufferBytes
 
         return build(
             minMs = buffers.minMs,
@@ -70,6 +85,16 @@ object LoadControlFactory {
             targetBufferBytes = budget.targetBufferBytes,
         )
     }
+
+    /**
+     * How much of the next queued video to buffer while the current one plays: enough to start it
+     * without waiting, i.e. its start gate plus a margin, and never less than YouTube's 2 s. None while
+     * Android's Data Saver is on.
+     */
+    fun nextVideoPreloadUs(
+        bufferForPlaybackMs: Int,
+        savingData: Boolean,
+    ): Long = if (savingData) 0L else maxOf(MIN_NEXT_VIDEO_PRELOAD_MS, bufferForPlaybackMs + NEXT_VIDEO_PRELOAD_MARGIN_MS) * 1_000L
 
     /** What the main video player may buffer on this device, before the user's durations are applied. */
     internal data class VideoBudget(
@@ -90,7 +115,7 @@ object LoadControlFactory {
         isLowRamDevice: Boolean,
         requestedMaxMs: Int,
     ): VideoBudget {
-        val isLowMemoryDevice = isLowRamDevice || memoryClassMb <= 256
+        val isLowMemoryDevice = DeviceTier.isSmall(memoryClassMb, isLowRamDevice)
         val isConstrainedHeap = isLowMemoryDevice || memoryClassMb <= 384
         val tierBytes =
             when {
@@ -99,8 +124,10 @@ object LoadControlFactory {
                 else -> PlayerConfig.MAIN_TARGET_BUFFER_BYTES
             }
         val wantsLongBuffer = !isLowRamDevice && requestedMaxMs > StockMaxBufferMs
+        val longBufferDivisor =
+            if (isLowMemoryDevice) PlayerConfig.SMALL_HEAP_LONG_BUFFER_HEAP_DIVISOR else PlayerConfig.LONG_BUFFER_HEAP_DIVISOR
         val longBufferBytes =
-            (memoryClassMb.toLong() * BYTES_PER_MB / PlayerConfig.LONG_BUFFER_HEAP_DIVISOR)
+            (memoryClassMb.toLong() * BYTES_PER_MB / longBufferDivisor)
                 .coerceAtMost(PlayerConfig.MAX_LONG_BUFFER_BYTES.toLong())
                 .toInt()
         return VideoBudget(
@@ -176,7 +203,7 @@ object LoadControlFactory {
 
         return DefaultLoadControl
             .Builder()
-            .setAllocator(DefaultAllocator(true, PlayerConfig.ALLOCATOR_BUFFER_SIZE))
+            .setAllocator(PlayerBuffers.track(DefaultAllocator(true, PlayerConfig.ALLOCATOR_BUFFER_SIZE)))
             .setBufferDurationsMs(resolvedMin, resolvedMax, playbackMs, rebufferMs)
             .setBackBuffer(backBufferMs, retainBackBufferFromKeyframe)
             .setPrioritizeTimeOverSizeThresholds(true)

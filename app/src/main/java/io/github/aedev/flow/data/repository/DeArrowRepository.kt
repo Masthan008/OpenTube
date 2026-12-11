@@ -2,9 +2,9 @@ package io.github.aedev.flow.data.repository
 
 import io.github.aedev.flow.data.model.DeArrowContent
 import io.github.aedev.flow.di.NetworkIoDispatcher
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -13,7 +13,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,7 +21,9 @@ import javax.inject.Singleton
  *
  * A video nobody has submitted for answers 404 with a usable body (the random frame time), so 404
  * is cached like any answer. One request per video per [TTL_MS]: concurrent asks share a request
- * and [MAX_PARALLEL] keeps a fast scroll from filling the network pool.
+ * that finishes even when its askers leave, and [MAX_PARALLEL] keeps a fast scroll from filling the
+ * network pool. An answer older than [TTL_MS] is still shown, up to [STALE_MS], while it is asked
+ * again, so cards seen an hour ago don't wait for DeArrow a second time.
  */
 @Singleton
 class DeArrowRepository internal constructor(
@@ -45,32 +46,28 @@ class DeArrowRepository internal constructor(
         object : LinkedHashMap<String, Entry>(CAPACITY, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>?) = size > CAPACITY
         }
-    private val inFlight = ConcurrentHashMap<String, CompletableDeferred<DeArrowContent?>>()
+    private val lookups = SharedLookups<Entry?>(CoroutineScope(SupervisorJob() + dispatcher))
     private val permits = Semaphore(MAX_PARALLEL)
 
     /** What a request already answered, for a card's first frame. */
-    fun cached(videoId: String): DeArrowContent? = fresh(videoId)?.content
+    fun cached(videoId: String): DeArrowContent? = known(videoId)?.content
 
     /** Whether a request already answered for [videoId], even when the answer was nothing. */
-    fun isCached(videoId: String): Boolean = fresh(videoId) != null
+    fun isCached(videoId: String): Boolean = known(videoId) != null
 
+    /** Whether the answer [cached] gives is old enough that [branding] asks DeArrow again. */
+    fun isStale(videoId: String): Boolean = known(videoId)?.let(::expired) ?: false
+
+    /** The answer for [videoId]; a stale one is asked again, and kept when that request fails. */
     suspend fun branding(videoId: String): DeArrowContent? {
-        fresh(videoId)?.let { return it.content }
-        val mine = CompletableDeferred<DeArrowContent?>()
-        inFlight.putIfAbsent(videoId, mine)?.let { return it.await() }
-        try {
-            val content = permits.withPermit { fetch(videoId) }
-            mine.complete(content)
-            return content
-        } catch (e: CancellationException) {
-            mine.complete(null)
-            throw e
-        } finally {
-            inFlight.remove(videoId, mine)
-        }
+        val known = known(videoId)
+        if (known != null && !expired(known)) return known.content
+        return (lookups.await(videoId) { permits.withPermit { fetch(videoId) } } ?: known)?.content
     }
 
-    private suspend fun fetch(videoId: String): DeArrowContent? =
+    private fun expired(entry: Entry) = clockMs() - entry.atMs >= TTL_MS
+
+    private suspend fun fetch(videoId: String): Entry? =
         withContext(dispatcher) {
             val url =
                 BRANDING_URL
@@ -81,7 +78,7 @@ class DeArrowRepository internal constructor(
             try {
                 client.newCall(Request.Builder().url(url).build()).execute().use { response ->
                     if (!response.isSuccessful && response.code != 404) return@use null
-                    parse(response.body.string()).also { store(videoId, it) }
+                    Entry(parse(response.body.string()), clockMs()).also { store(videoId, it) }
                 }
             } catch (e: IOException) {
                 null
@@ -89,9 +86,9 @@ class DeArrowRepository internal constructor(
         }
 
     @Synchronized
-    private fun fresh(videoId: String): Entry? {
+    private fun known(videoId: String): Entry? {
         val entry = answers[videoId] ?: return null
-        if (clockMs() - entry.atMs < TTL_MS) return entry
+        if (clockMs() - entry.atMs < STALE_MS) return entry
         answers.remove(videoId)
         return null
     }
@@ -99,9 +96,9 @@ class DeArrowRepository internal constructor(
     @Synchronized
     private fun store(
         videoId: String,
-        content: DeArrowContent?,
+        entry: Entry,
     ) {
-        answers[videoId] = Entry(content, clockMs())
+        answers[videoId] = entry
     }
 
     internal companion object {
@@ -109,6 +106,7 @@ class DeArrowRepository internal constructor(
         const val CAPACITY = 1_000
         const val MAX_PARALLEL = 4
         const val TTL_MS = 60 * 60 * 1000L
+        const val STALE_MS = 24 * TTL_MS
 
         private val json = Json { ignoreUnknownKeys = true }
 

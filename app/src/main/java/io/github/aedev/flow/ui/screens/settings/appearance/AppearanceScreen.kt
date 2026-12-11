@@ -2,6 +2,7 @@ package io.github.aedev.flow.ui.screens.settings.appearance
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ViewList
+import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.AppShortcut
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.EdgesensorHigh
@@ -30,7 +31,9 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.AppFontSelection
 import io.github.aedev.flow.data.local.HomeFeedColumns
 import io.github.aedev.flow.data.local.HomeViewMode
+import io.github.aedev.flow.data.local.LoadingAnimation
 import io.github.aedev.flow.data.local.PageTransitionStyle
+import io.github.aedev.flow.data.local.VideoCardStyle
 import io.github.aedev.flow.platform.AppUiMode
 import io.github.aedev.flow.ui.components.settings.SettingsDestination
 import io.github.aedev.flow.ui.components.settings.SettingsPage
@@ -74,6 +77,8 @@ internal fun AppearanceScreen(
     val separatePlaylists by viewModel.separatePlaylists.collectAsStateWithLifecycle()
     val appLogo by viewModel.appLogo.collectAsStateWithLifecycle()
     val topBarProfile by viewModel.topBarProfile.collectAsStateWithLifecycle()
+    val topBarHideOnScroll by viewModel.topBarHideOnScroll.collectAsStateWithLifecycle()
+    val videoCardStyle by viewModel.videoCardStyle.collectAsStateWithLifecycle()
     val groupBadges by viewModel.groupBadges.collectAsStateWithLifecycle()
     val cardLikeButtons by viewModel.cardLikeButtons.collectAsStateWithLifecycle()
     val cardMarkWatched by viewModel.cardMarkWatched.collectAsStateWithLifecycle()
@@ -85,6 +90,7 @@ internal fun AppearanceScreen(
     var showIconDialog by rememberSaveable { mutableStateOf(false) }
     var showInterfaceDialog by rememberSaveable { mutableStateOf(false) }
     var showNewSettingsDialog by rememberSaveable { mutableStateOf(false) }
+    var showLoadingAnimationDialog by rememberSaveable { mutableStateOf(false) }
     val highlightNewSettings by viewModel.newSettingsHighlight.collectAsStateWithLifecycle()
 
     val themeSummary =
@@ -116,6 +122,11 @@ internal fun AppearanceScreen(
                 columns.fixedCount?.toString() ?: stringResource(R.string.content_settings_home_columns_auto),
             )
         }
+    val cardStyleOptions =
+        listOf(
+            FlowToggleOption(VideoCardStyle.ROUNDED, stringResource(R.string.settings_video_card_style_rounded)),
+            FlowToggleOption(VideoCardStyle.FULL_WIDTH, stringResource(R.string.settings_video_card_style_full_width)),
+        )
     val artworkOptions =
         listOf(
             FlowToggleOption(GridItemSize.BIG, stringResource(R.string.content_settings_grid_big_title)),
@@ -168,6 +179,10 @@ internal fun AppearanceScreen(
                 viewModel::setSkeletonGradient,
                 icon = Icons.Outlined.Gradient,
             )
+            choice(AppearanceIndex.loadingAnimation, onClick = { showLoadingAnimationDialog = true }, icon = Icons.Outlined.Animation) {
+                val animation by viewModel.loadingAnimation.collectAsStateWithLifecycle()
+                stringResource(loadingAnimationLabel(animation))
+            }
             switch(
                 AppearanceIndex.marquee,
                 viewModel.marqueeEnabled,
@@ -196,8 +211,8 @@ internal fun AppearanceScreen(
             )
             if (highlightNewSettings) {
                 choice(AppearanceIndex.highlightNewSettingsDays, onClick = { showNewSettingsDialog = true }, icon = Icons.Outlined.Timer) {
-                    val days by viewModel.newSettingsDays.collectAsStateWithLifecycle()
-                    newSettingsDaysLabel(days)
+                    val hours by viewModel.newSettingsHours.collectAsStateWithLifecycle()
+                    newSettingsWindowLabel(hours)
                 }
             }
         }
@@ -217,6 +232,8 @@ internal fun AppearanceScreen(
                 viewModel::setSettingsInProfileMenu,
                 enabled = topBarProfile,
             )
+            switch(AppearanceIndex.topBarHideOnScroll, topBarHideOnScroll, viewModel::setTopBarHideOnScroll)
+            toggleGroup(AppearanceIndex.videoCardStyle, cardStyleOptions, videoCardStyle, viewModel::setVideoCardStyle)
             switch(AppearanceIndex.groupBadges, groupBadges, viewModel::setGroupBadges)
         }
         group(key = "appearance.cards", header = R.string.settings_section_video_cards) {
@@ -265,13 +282,24 @@ internal fun AppearanceScreen(
     }
 
     if (showNewSettingsDialog) {
-        val days by viewModel.newSettingsDays.collectAsStateWithLifecycle()
+        val hours by viewModel.newSettingsHours.collectAsStateWithLifecycle()
         FlowChoiceDialog(
             title = stringResource(R.string.settings_highlight_new_days_title),
-            options = NewSettingsPolicy.DAY_OPTIONS.map { FlowChoice(it, newSettingsDaysLabel(it)) },
-            selected = days,
-            onSelect = viewModel::setNewSettingsDays,
+            options = NewSettingsPolicy.HOUR_OPTIONS.map { FlowChoice(it, newSettingsWindowLabel(it)) },
+            selected = hours,
+            onSelect = viewModel::setNewSettingsHours,
             onDismiss = { showNewSettingsDialog = false },
+        )
+    }
+
+    if (showLoadingAnimationDialog) {
+        val animation by viewModel.loadingAnimation.collectAsStateWithLifecycle()
+        FlowChoiceDialog(
+            title = stringResource(R.string.settings_loading_animation_title),
+            options = LoadingAnimation.entries.map { FlowChoice(it, stringResource(loadingAnimationLabel(it))) },
+            selected = animation,
+            onSelect = viewModel::setLoadingAnimation,
+            onDismiss = { showLoadingAnimationDialog = false },
         )
     }
 
@@ -290,7 +318,22 @@ internal fun AppearanceScreen(
 }
 
 @Composable
-private fun newSettingsDaysLabel(days: Int): String = pluralStringResource(R.plurals.settings_highlight_new_days, days, days)
+private fun newSettingsWindowLabel(hours: Int): String =
+    if (hours % HOURS_PER_DAY == 0) {
+        val days = hours / HOURS_PER_DAY
+        pluralStringResource(R.plurals.settings_highlight_new_days, days, days)
+    } else {
+        pluralStringResource(R.plurals.settings_highlight_new_hours, hours, hours)
+    }
+
+private const val HOURS_PER_DAY = 24
+
+private fun loadingAnimationLabel(animation: LoadingAnimation): Int =
+    when (animation) {
+        LoadingAnimation.PULSE -> R.string.loading_animation_pulse
+        LoadingAnimation.SUBTLE_PULSE -> R.string.loading_animation_subtle_pulse
+        LoadingAnimation.SHIMMER -> R.string.loading_animation_shimmer
+    }
 
 private fun interfaceModeLabel(mode: AppUiMode): Int =
     when (mode) {

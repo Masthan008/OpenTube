@@ -6,7 +6,7 @@ import io.github.aedev.flow.data.local.AppDatabase
 import io.github.aedev.flow.data.local.ChannelSubscription
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.SubscriptionRepository
-import io.github.aedev.flow.data.local.ViewHistory
+import io.github.aedev.flow.data.local.WatchProgressStore
 import io.github.aedev.flow.data.local.dao.SubscriptionGroupDao
 import io.github.aedev.flow.data.local.entity.SubscriptionGroupEntity
 import io.github.aedev.flow.data.model.Video
@@ -46,7 +46,7 @@ class SubscriptionsViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private val subscriptionRepository: SubscriptionRepository = mockk(relaxed = true)
-    private val viewHistory: ViewHistory = mockk(relaxed = true)
+    private val watchProgress: WatchProgressStore = mockk(relaxed = true)
     private val subscriptionFeedRepository: SubscriptionFeedRepository = mockk(relaxed = true)
     private val database: AppDatabase = mockk(relaxed = true)
     private val playerPreferences: PlayerPreferences = mockk(relaxed = true)
@@ -71,7 +71,7 @@ class SubscriptionsViewModelTest {
         coEvery { playerPreferences.subscriptionLastRefreshTime } returns flowOf(0L)
         coEvery { playerPreferences.subscriptionLastRefreshedCount } returns flowOf(0)
         coEvery { playerPreferences.subscriptionShowCheckedVideoCount } returns flowOf(true)
-        coEvery { viewHistory.getVideoWatchProgress() } returns flowOf(emptyList())
+        coEvery { watchProgress.videoProgress } returns flowOf(emptyList())
         coEvery { playerPreferences.hideWatchedVideosFromSubscriptions } returns flowOf(false)
         coEvery { playerPreferences.hideWatchedShorts } returns flowOf(true)
         coEvery { playerPreferences.watchedThreshold } returns flowOf(mockk(relaxed = true))
@@ -87,6 +87,7 @@ class SubscriptionsViewModelTest {
         coEvery { playerPreferences.subscriptionGroupsOutOfAll } returns flowOf(emptySet())
         coEvery { playerPreferences.subscriptionAllChip } returns flowOf(true)
         coEvery { neuroEngine.feedExclusions(any()) } returns FeedExclusions.NONE
+        coEvery { playerPreferences.subscriptionRefreshWhenOpened } returns flowOf(true)
 
         viewModel =
             SubscriptionsViewModel(
@@ -94,7 +95,7 @@ class SubscriptionsViewModelTest {
                 subscriptionFeedRepository = subscriptionFeedRepository,
                 playerPreferences = playerPreferences,
                 subscriptionGroupDao = subscriptionGroupDao,
-                subscriptionWatchedVideos = SubscriptionWatchedVideos(viewHistory, playerPreferences, database),
+                subscriptionWatchedVideos = SubscriptionWatchedVideos(watchProgress, playerPreferences, database),
                 neuroEngine = neuroEngine,
                 backupCoordinator = mockk(relaxed = true),
                 watchHistoryDao = mockk(relaxed = true),
@@ -392,6 +393,46 @@ class SubscriptionsViewModelTest {
             coVerify(exactly = 0) { subscriptionFeedRepository.planRefresh(true, any()) }
         }
 
+    @Test
+    fun `with refresh when opened off, opening and resuming fetch nothing while rows are stored (2574)`() =
+        runTest {
+            coEvery { playerPreferences.subscriptionRefreshWhenOpened } returns flowOf(false)
+            coEvery { subscriptionRepository.getAllSubscriptions() } returns
+                flowOf(listOf(ChannelSubscription(channelId = "a", channelName = "A", channelThumbnail = "")))
+            coEvery { subscriptionFeedRepository.hasCachedFeed() } returns true
+            viewModel.ensureStarted()
+            awaitState { !it.refreshWhenOpened }
+
+            viewModel.refreshIfStaleOrMissedUploads()
+            viewModel.selectGroup("Gym")
+
+            withContext(Dispatchers.Default) { delay(QUIET_MS) }
+            coVerify(exactly = 0) { subscriptionFeedRepository.planAllRefresh(any()) }
+            coVerify(exactly = 0) { subscriptionFeedRepository.planRefresh(any(), any()) }
+        }
+
+    @Test
+    fun `with refresh when opened off, an empty cache still loads and a pull still refreshes (2574)`() =
+        runTest {
+            coEvery { playerPreferences.subscriptionRefreshWhenOpened } returns flowOf(false)
+            coEvery { subscriptionRepository.getAllSubscriptions() } returns
+                flowOf(listOf(ChannelSubscription(channelId = "a", channelName = "A", channelThumbnail = "")))
+            coEvery { subscriptionFeedRepository.hasCachedFeed() } returns false
+            viewModel.ensureStarted()
+            awaitVerified { coVerify { subscriptionFeedRepository.planAllRefresh(false) } }
+
+            viewModel.pullToRefresh()
+
+            awaitVerified { coVerify { subscriptionFeedRepository.planAllRefresh(true) } }
+        }
+
+    private suspend fun awaitVerified(check: () -> Unit) =
+        withContext(Dispatchers.Default) {
+            withTimeout(VERIFY_TIMEOUT_MS) {
+                while (runCatching(check).isFailure) delay(20)
+            }
+        }
+
     private fun stallRefresh(subscriptions: MutableStateFlow<List<ChannelSubscription>>): CompletableDeferred<Unit> {
         val started = CompletableDeferred<Unit>()
         val plan = SubscriptionRefreshPlan(subscriptions.value.map { it.channelId }, isFullRefresh = true)
@@ -415,8 +456,9 @@ class SubscriptionsViewModelTest {
         /**
          * The ViewModel launches on [io.github.aedev.flow.utils.PerformanceDispatcher] rather than
          * on an injected dispatcher, so the test scheduler cannot join those coroutines. Verify
-         * with a timeout instead of racing them.
+         * with a timeout instead of racing them, long enough for a busy CI runner.
          */
-        const val VERIFY_TIMEOUT_MS = 2_000L
+        const val VERIFY_TIMEOUT_MS = 10_000L
+        const val QUIET_MS = 500L
     }
 }

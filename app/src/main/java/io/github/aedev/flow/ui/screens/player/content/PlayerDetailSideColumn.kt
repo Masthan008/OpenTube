@@ -10,15 +10,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aedev.flow.data.local.PlayerRelatedCardStyle
-import io.github.aedev.flow.data.model.Comment
+import io.github.aedev.flow.data.model.RelatedCollection
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.player.EnhancedPlayerState
 import io.github.aedev.flow.ui.components.videoplayer.sheet.LiveChatPreview
@@ -35,20 +36,22 @@ import io.github.aedev.flow.ui.screens.player.dialogs.PlayerTranscriptSheetHost
 import io.github.aedev.flow.ui.screens.player.state.BindRelatedFocus
 import io.github.aedev.flow.ui.screens.player.state.PlayerScreenState
 import io.github.aedev.flow.ui.screens.player.state.PlayerSheet
+import io.github.aedev.flow.ui.screens.player.state.RestingPaneContent
 import io.github.aedev.flow.ui.screens.player.state.VideoPlayerPreferencesState
 import io.github.aedev.flow.ui.screens.player.state.VideoPlayerUiState
 import io.github.aedev.flow.ui.screens.player.state.hasTranscriptTrack
 import io.github.aedev.flow.ui.screens.player.state.rememberPlayerCommentsUiState
+import io.github.aedev.flow.ui.screens.player.state.restingSidePane
 import kotlinx.coroutines.launch
 
 private val QueueCardHorizontalPadding = 12.dp
 private val QueueCardVerticalPadding = 8.dp
 
 /**
- * Supporting pane of the wide player layout. Comments, the description, the chapters, the queue, the
- * settings sheet with every page it owns and the sleep timer take the pane over when opened, so the video
- * stays visible instead of being covered by a bottom sheet (#918); otherwise it shows live chat,
- * falling back to the related-videos list.
+ * Supporting pane of the wide player layout. Comments, live chat, the description, the transcript,
+ * the chapters, the queue, the download sheet, the settings sheet with every page it owns and the
+ * sleep timer take the pane over when opened, so the video stays visible instead of being covered by
+ * a bottom sheet (#918); otherwise it shows what [restingSidePane] picks.
  */
 @Composable
 internal fun PlayerDetailSideColumn(
@@ -61,7 +64,9 @@ internal fun PlayerDetailSideColumn(
     commentsEnabled: Boolean,
     showRelatedVideos: Boolean,
     relatedCardStyle: PlayerRelatedCardStyle,
+    relatedCollections: List<RelatedCollection>,
     onVideoClick: (Video) -> Unit,
+    onPlaylistClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     queueCard: (@Composable () -> Unit)? = null,
@@ -71,23 +76,57 @@ internal fun PlayerDetailSideColumn(
     val scope = rememberCoroutineScope()
     val playerPreferences = prefs.preferences
     val closeSheet = { screenState.closeSheet() }
+    val closeLiveChat = {
+        screenState.showLiveChatPanel = false
+        screenState.closeSheet()
+    }
+    val resting =
+        restingSidePane(
+            liveChatAvailable = uiState.isLiveChatAvailable,
+            liveChatOpen = screenState.showLiveChatPanel,
+            showRelatedVideos = showRelatedVideos,
+            commentsEnabled = commentsEnabled,
+            commentsClosed = screenState.sidePaneCommentsClosed,
+            isLive = uiState.isLive,
+        )
+    val closeComments = { screenState.sidePaneCommentsClosed = true }
+    // Closing the comments the Comments card opened would land on the same comments at rest.
+    val closeCommentsSheet = {
+        screenState.closeSheet()
+        if (resting.content == RestingPaneContent.COMMENTS) closeComments()
+    }
 
     BoxWithConstraints(modifier) {
         val paneHeight = maxHeight
         val paneModifier = Modifier.fillMaxSize()
         when {
             screenState.activeSheet == PlayerSheet.Comments() && commentsEnabled -> {
-                BackHandler(onBack = closeSheet)
-                PlayerCommentsPanelHost(
-                    videoId = video.id,
-                    screenState = screenState,
-                    viewModel = viewModel,
-                    commentsUiState = commentsUiState,
-                    artworkUrl = video.thumbnailUrl,
-                    onNavigateToChannel = onChannelClick,
-                    onClose = closeSheet,
-                    modifier = paneModifier,
-                )
+                BackHandler(onBack = closeCommentsSheet)
+                PaneContentColor {
+                    PlayerCommentsPanelHost(
+                        videoId = video.id,
+                        screenState = screenState,
+                        viewModel = viewModel,
+                        commentsUiState = commentsUiState,
+                        artworkUrl = video.thumbnailUrl,
+                        onNavigateToChannel = onChannelClick,
+                        onClose = closeCommentsSheet,
+                        modifier = paneModifier,
+                    )
+                }
+            }
+
+            screenState.activeSheet == PlayerSheet.LiveChat() && uiState.isLiveChatAvailable -> {
+                BackHandler(onBack = closeLiveChat)
+                PaneContentColor {
+                    PlayerLiveChatColumn(
+                        messages = uiState.liveChatMessages,
+                        isLoading = uiState.isLiveChatLoading,
+                        onClose = closeLiveChat,
+                        modifier = paneModifier,
+                        isReplay = !uiState.isLive,
+                    )
+                }
             }
 
             screenState.isSettingsOpen -> {
@@ -193,40 +232,44 @@ internal fun PlayerDetailSideColumn(
                             queueCard()
                         }
                     }
+                    if (resting.liveChatEntry) {
+                        LiveChatPreview(onClick = { screenState.showLiveChatPanel = true }, isReplay = !uiState.isLive)
+                    }
                     BoxWithConstraints(
                         Modifier
                             .weight(1f)
                             .fillMaxWidth(),
                     ) {
                         val restingHeight = maxHeight
-                        when {
-                            uiState.isLiveChatAvailable && screenState.showLiveChatPanel -> {
-                                PlayerLiveChatColumn(
-                                    messages = uiState.liveChatMessages,
-                                    isLoading = uiState.isLiveChatLoading,
-                                    onClose = { screenState.showLiveChatPanel = false },
-                                    modifier = paneModifier,
-                                    isReplay = !uiState.isLive,
-                                )
+                        when (resting.content) {
+                            RestingPaneContent.LIVE_CHAT -> {
+                                PaneContentColor {
+                                    PlayerLiveChatColumn(
+                                        messages = uiState.liveChatMessages,
+                                        isLoading = uiState.isLiveChatLoading,
+                                        onClose = { screenState.showLiveChatPanel = false },
+                                        modifier = paneModifier,
+                                        isReplay = !uiState.isLive,
+                                    )
+                                }
                             }
 
-                            // With related videos switched off the resting pane had nothing in it, leaving a
-                            // column of empty space beside the video (#1022). It keeps its place and shows the next
-                            // most useful thing instead: the comments, or the description when those are off too.
-                            !showRelatedVideos && commentsEnabled -> {
-                                PlayerCommentsPanelHost(
-                                    videoId = video.id,
-                                    screenState = screenState,
-                                    viewModel = viewModel,
-                                    commentsUiState = commentsUiState,
-                                    artworkUrl = video.thumbnailUrl,
-                                    onNavigateToChannel = onChannelClick,
-                                    onClose = closeSheet,
-                                    modifier = paneModifier,
-                                )
+                            RestingPaneContent.COMMENTS -> {
+                                PaneContentColor {
+                                    PlayerCommentsPanelHost(
+                                        videoId = video.id,
+                                        screenState = screenState,
+                                        viewModel = viewModel,
+                                        commentsUiState = commentsUiState,
+                                        artworkUrl = video.thumbnailUrl,
+                                        onNavigateToChannel = onChannelClick,
+                                        onClose = closeComments,
+                                        modifier = paneModifier,
+                                    )
+                                }
                             }
 
-                            !showRelatedVideos -> {
+                            RestingPaneContent.DESCRIPTION -> {
                                 PlayerDescriptionSheetHost(
                                     video = video,
                                     uiState = uiState,
@@ -238,10 +281,11 @@ internal fun PlayerDetailSideColumn(
                                     onChaptersClick = { screenState.open(PlayerSheet.Chapters) },
                                     onTranscriptClick = { screenState.open(PlayerSheet.Transcript) },
                                     onChannelClick = onChannelClick,
+                                    showClose = false,
                                 )
                             }
 
-                            else -> {
+                            RestingPaneContent.RELATED -> {
                                 val relatedListState = rememberLazyListState()
                                 BindRelatedFocus(
                                     focus = screenState.relatedFocus,
@@ -267,7 +311,18 @@ internal fun PlayerDetailSideColumn(
                                             onVideoClick = onVideoClick,
                                             cardStyle = relatedCardStyle,
                                             firstCardModifier = Modifier.focusRequester(screenState.relatedFocus.firstCard),
+                                            upNextVideoId = uiState.labelledUpNext(playerState.hasNext),
+                                            collections = relatedCollections,
+                                            onPlaylistClick = onPlaylistClick,
                                         )
+                                        if (uiState.relatedVideos.isNotEmpty()) {
+                                            relatedVideosFooter(
+                                                continuation = uiState.relatedContinuation,
+                                                append = uiState.relatedAppend,
+                                                enabled = screenState.isPlayerExpanded,
+                                                onLoadMore = { viewModel.loadMoreRelated(video.id) },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -277,4 +332,10 @@ internal fun PlayerDetailSideColumn(
             }
         }
     }
+}
+
+/** The pane draws on the page background, not a Surface, so untinted panel icons need a content colour. */
+@Composable
+private fun PaneContentColor(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
 }

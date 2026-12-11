@@ -1,10 +1,12 @@
 package io.github.aedev.flow.ui
 
+import androidx.compose.runtime.MutableState
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import io.github.aedev.flow.data.shorts.queue.ShortsQueueSource
 import io.github.aedev.flow.ui.components.layout.navigation.DOWNLOADS_ROUTE
 import io.github.aedev.flow.ui.components.layout.navigation.FlowTab
+import io.github.aedev.flow.ui.components.layout.navigation.LOCAL_MEDIA_ROUTE
 import io.github.aedev.flow.ui.screens.search.SEARCH_ROUTE_PATTERN
 import java.net.URI
 import java.net.URLEncoder
@@ -27,19 +29,34 @@ internal fun NavBackStackEntry.flowTab(): FlowTab? = flowTabForDestination(desti
 internal fun flowTabForRoute(
     route: String,
     downloadsTab: Boolean,
+    localMediaTab: Boolean = false,
 ): FlowTab? =
     FlowTab.entries.firstOrNull { it.route == route }
         ?: FlowTab.Downloads.takeIf { route == DOWNLOADS_ROUTE && downloadsTab }
+        ?: FlowTab.LocalMedia.takeIf { route == LOCAL_MEDIA_ROUTE && localMediaTab }
 
 /** Downloads as its tab when the bar has one, else as a page over the current screen. */
 internal fun NavController.openDownloads(
     tabs: List<FlowTab>,
     startRoute: String,
+) = openTabOrPage(FlowTab.Downloads, DOWNLOADS_ROUTE, tabs, startRoute)
+
+/** Local media as its tab when the bar has one, else as a page over the current screen. */
+internal fun NavController.openLocalMedia(
+    tabs: List<FlowTab>,
+    startRoute: String,
+) = openTabOrPage(FlowTab.LocalMedia, LOCAL_MEDIA_ROUTE, tabs, startRoute)
+
+private fun NavController.openTabOrPage(
+    tab: FlowTab,
+    pageRoute: String,
+    tabs: List<FlowTab>,
+    startRoute: String,
 ) {
-    if (FlowTab.Downloads in tabs) {
-        navigateToTab(FlowTab.Downloads, startRoute)
+    if (tab in tabs) {
+        navigateToTab(tab, startRoute)
     } else {
-        navigate(DOWNLOADS_ROUTE) { launchSingleTop = true }
+        navigate(pageRoute) { launchSingleTop = true }
     }
 }
 
@@ -81,28 +98,63 @@ internal enum class TabTap {
 internal fun tabTapAction(
     tapped: FlowTab,
     currentTab: FlowTab?,
-    selectedTab: FlowTab,
+    ownerTab: FlowTab,
     searchIsTab: Boolean,
     startTab: FlowTab,
 ): TabTap =
     when {
         currentTab == FlowTab.Search && tapped != FlowTab.Search && (!searchIsTab || tapped == startTab) -> TabTap.LEAVE_SEARCH
         currentTab == tapped -> TabTap.SCROLL_TO_TOP
-        currentTab == null && tapped == selectedTab -> TabTap.POP_TO_ROOT
+        currentTab == null && tapped == ownerTab -> TabTap.POP_TO_ROOT
         else -> TabTap.SWITCH
     }
 
-/** Carries out a [TabTap] that changes the screen; [selectedTab] is the tab whose pages are showing. */
+/**
+ * The tab whose pages are showing: the nearest tab first screen from the top of the back stack, given as
+ * each entry's [flowTab]. A tab brought back keeps the pages opened over it, so the screen on top is not enough.
+ */
+internal fun ownerTab(
+    stackTabs: List<FlowTab?>,
+    visibleTabs: List<FlowTab>,
+): FlowTab? = stackTabs.asReversed().firstNotNullOfOrNull { tab -> tab?.takeIf { it in visibleTabs } }
+
+/** The bar item to light: a tab only on its own first screen, never on a page opened over it. */
+internal fun highlightedTab(
+    currentTab: FlowTab?,
+    visibleTabs: List<FlowTab>,
+): FlowTab? = currentTab?.takeIf { it in visibleTabs }
+
+/** What a bar or rail tap does from the screen showing [currentTab], with [ownerTab] the tab whose pages are showing. */
+internal fun NavController.tabTapHandler(
+    currentTab: FlowTab?,
+    ownerTab: FlowTab,
+    tabs: List<FlowTab>,
+    startTab: FlowTab,
+    currentRoute: MutableState<String>,
+    navTransitions: FlowNavTransitions,
+): (FlowTab) -> Unit =
+    { tab ->
+        val action = tabTapAction(tab, currentTab, ownerTab, searchIsTab = FlowTab.Search in tabs, startTab = startTab)
+        if (action == TabTap.SCROLL_TO_TOP) {
+            TabScrollEventBus.emitScrollToTop(tab.route)
+        } else {
+            currentRoute.value = tab.route
+            tapTab(action, tab, ownerTab, startTab.route)
+            if (action != TabTap.POP_TO_ROOT) navTransitions.markTabTap(currentBackStackEntry?.id)
+        }
+    }
+
+/** Carries out a [TabTap] that changes the screen; [ownerTab] is the tab whose pages are showing. */
 internal fun NavController.tapTab(
     action: TabTap,
     tab: FlowTab,
-    selectedTab: FlowTab,
+    ownerTab: FlowTab,
     startRoute: String,
 ) {
     when (action) {
         TabTap.LEAVE_SEARCH -> {
             closeSearch()
-            if (currentBackStackEntry?.flowTab() == FlowTab.Search || tab != selectedTab) navigateToTab(tab, startRoute)
+            if (currentBackStackEntry?.flowTab() == FlowTab.Search || tab != ownerTab) navigateToTab(tab, startRoute)
         }
 
         TabTap.POP_TO_ROOT -> {
@@ -147,7 +199,7 @@ internal val PAGES_WITH_NAVIGATION_BAR: Set<String> =
         "musicSearch?query={query}",
         "history",
         DOWNLOADS_ROUTE,
-        "localMedia",
+        LOCAL_MEDIA_ROUTE,
         "savedShorts",
         "notes",
         "notifications",

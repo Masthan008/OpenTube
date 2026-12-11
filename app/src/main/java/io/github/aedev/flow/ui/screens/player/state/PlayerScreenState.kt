@@ -2,16 +2,19 @@ package io.github.aedev.flow.ui.screens.player.state
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
+import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.components.shared.CommentSortFilter
 import io.github.aedev.flow.ui.components.shared.CommentThreadState
 import io.github.aedev.flow.ui.components.videoplayer.overlay.ChapterSkipFeedback
 import io.github.aedev.flow.ui.components.videoplayer.settings.PlayerSettingsPage
 import io.github.aedev.flow.ui.components.videoplayer.subtitle.SubtitleStyle
+import io.github.aedev.flow.ui.components.videoplayer.surface.VideoFrameSource
 
 // Every property is snapshot state, so composables taking this instance can skip on identity.
 @Stable
 class PlayerScreenState {
     internal val relatedFocus = PlayerRelatedFocus()
+    val videoFrames = VideoFrameSource()
 
     // UI Visibility States
     var showControls by mutableStateOf(true)
@@ -33,6 +36,7 @@ class PlayerScreenState {
     var isScrubbing by mutableStateOf(false)
 
     var isSeekDragging by mutableStateOf(false)
+    var isSeekCancelArmed by mutableStateOf(false)
     var seekDragTargetMs by mutableLongStateOf(0L)
     var seekDragDeltaMs by mutableLongStateOf(0L)
 
@@ -47,6 +51,10 @@ class PlayerScreenState {
     // The tablet side column's own show/hide toggle, not a sheet: it survives a sheet dismissal.
     // Closed until tapped, because an open column is a running poll (#1042).
     var showLiveChatPanel by mutableStateOf(false)
+
+    // The tablet side pane's resting comments, once closed, stay closed for the next videos too:
+    // autoplay bringing them back was the same complaint (#2659). The Comments card still opens them.
+    var sidePaneCommentsClosed by mutableStateOf(false)
 
     // Comment Sorting
     var commentSortFilter by mutableStateOf(CommentSortFilter.TOP)
@@ -66,6 +74,9 @@ class PlayerScreenState {
     var showVolumeOverlay by mutableStateOf(false)
     var showSpeedSwipeOverlay by mutableStateOf(false)
     var speedSwipeLevel by mutableFloatStateOf(1.0f)
+
+    /** The speed read-out sits in the middle for a two-finger swipe, which has no thumb side to stay clear of. */
+    var speedSwipeCentred by mutableStateOf(false)
 
     // Seek Animation States
     var showSeekForwardAnimation by mutableStateOf(false)
@@ -90,6 +101,9 @@ class PlayerScreenState {
     /** False once the fullscreen button has picked Fill or Zoom. */
     val fitChosen: Boolean get() = resizeModeOverride.let { it == null || it == PlayerResizeMode.FIT }
 
+    /** The resize mode the stage last drew with, for the surfaces outside it that switch it. */
+    var resizeModeOnScreen by mutableIntStateOf(PlayerResizeMode.FIT)
+
     // Pinch-to-Zoom State
     var zoomScale by mutableFloatStateOf(1f)
     var zoomOffsetX by mutableFloatStateOf(0f)
@@ -98,12 +112,22 @@ class PlayerScreenState {
     var zoomIndicatorSequence by mutableIntStateOf(0)
     var exitDragOffsetY by mutableFloatStateOf(0f)
 
+    /** True while a pinch rests on the exact scale at which the video fills the view. */
+    var isZoomAtFill by mutableStateOf(false)
+
+    /** A resize switch the zoom read-out names in place of the scale, until the next pinch moves it. */
+    var zoomIndicatorLabel by mutableStateOf<Int?>(null)
+
+    /** True while the read-out names the fullscreen button's pick; the controls holding that button stay up. */
+    var zoomIndicatorFromButton by mutableStateOf(false)
+
     // How far a swipe up has pulled the more videos row in before it commits to opening.
     var moreVideosDragY by mutableFloatStateOf(0f)
 
     // Speed Control
     var isSpeedBoostActive by mutableStateOf(false)
     var normalSpeed by mutableFloatStateOf(1.0f)
+    var boostSpeed by mutableFloatStateOf(2.0f)
 
     // Shorts/Music Prompt
     var showShortsPrompt by mutableStateOf(false)
@@ -114,6 +138,7 @@ class PlayerScreenState {
         showControls = true
         isScrubbing = false
         isSeekDragging = false
+        isSeekCancelArmed = false
         seekDragTargetMs = 0L
         seekDragDeltaMs = 0L
         isFullscreenPortrait = false
@@ -140,6 +165,8 @@ class PlayerScreenState {
         zoomOffsetY = 0f
         showZoomIndicator = false
         zoomIndicatorSequence = 0
+        zoomIndicatorLabel = null
+        zoomIndicatorFromButton = false
         exitDragOffsetY = 0f
         moreVideosDragY = 0f
     }
@@ -180,7 +207,29 @@ class PlayerScreenState {
     }
 
     fun cycleResizeMode(current: Int) {
-        resizeModeOverride = PlayerResizeMode.next(current)
+        val next = PlayerResizeMode.next(current)
+        resizeModeOverride = next
+        announceZoom(resizeModeLabel(next), fromButton = true)
+    }
+
+    /** A pinch switched the picture to [mode], which draws it unzoomed. */
+    fun pinchToResizeMode(mode: Int) {
+        resizeModeOverride = mode
+        zoomScale = 1f
+        zoomOffsetX = 0f
+        zoomOffsetY = 0f
+        isZoomAtFill = false
+        announceZoom(if (mode == PlayerResizeMode.FIT) R.string.player_zoom_original else R.string.player_zoomed_to_fill)
+    }
+
+    private fun announceZoom(
+        label: Int,
+        fromButton: Boolean = false,
+    ) {
+        zoomIndicatorLabel = label
+        zoomIndicatorFromButton = fromButton
+        showZoomIndicator = true
+        zoomIndicatorSequence += 1
     }
 
     fun toggleFullscreen() {

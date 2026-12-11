@@ -56,6 +56,10 @@ internal fun VideoPlayerUiState.beginLoadFor(videoId: String): VideoPlayerUiStat
         streamSizes = emptyMap(),
         savedPosition = null,
         relatedVideos = emptyList(),
+        upNextVideoId = null,
+        relatedContinuation = null,
+        relatedAppend = RelatedAppend.IDLE,
+        relatedCollections = emptyList(),
         channelAvatarUrl =
             cachedVideo
                 ?.takeIf { it.id == videoId }
@@ -73,6 +77,7 @@ internal fun VideoPlayerUiState.beginLoadFor(videoId: String): VideoPlayerUiStat
         isUpcoming = false,
         upcomingReleaseTimeMs = null,
         isLive = false,
+        isArchivedLivestream = false,
         isLiveChatAvailable = false,
         liveChatMessages = emptyList(),
         isLiveChatLoading = false,
@@ -196,9 +201,15 @@ internal fun VideoPlayerUiState.holdsVideo(videoId: String): Boolean = cachedVid
 
 /**
  * Whether a downloaded copy of [videoId] should still load its watch page: the title, counts,
- * related lane, chapters and channel all come from there, and the file carries none of them.
+ * related lane and channel all come from there, and the download keeps at most its chapters.
  */
 internal fun shouldLoadOnlineMetadataForLocalCopy(
     videoId: String,
     isOnline: Boolean,
 ): Boolean = isOnline && !LocalMediaIds.isLocal(videoId)
+
+/** Whether the downloaded copy on screen can switch to streaming, which offers every online quality. */
+internal fun VideoPlayerUiState.canStreamLocalCopyOnline(isOnline: Boolean): Boolean {
+    val videoId = localFileVideoId ?: return false
+    return localFilePath != null && shouldLoadOnlineMetadataForLocalCopy(videoId, isOnline)
+}

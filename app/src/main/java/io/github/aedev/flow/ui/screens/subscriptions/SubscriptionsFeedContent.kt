@@ -16,9 +16,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.HomeFeedColumns
 import io.github.aedev.flow.data.model.Channel
 import io.github.aedev.flow.data.model.Video
@@ -27,12 +31,13 @@ import io.github.aedev.flow.ui.components.FEED_MAX_AUTO_COLUMNS
 import io.github.aedev.flow.ui.components.FeedCardMinWidth
 import io.github.aedev.flow.ui.components.layout.flowBottomContentPadding
 import io.github.aedev.flow.ui.components.rememberFeedGridLayout
+import io.github.aedev.flow.ui.components.shared.FlowNewItemsButton
 import io.github.aedev.flow.ui.components.shared.FlowPullToRefreshBox
 import io.github.aedev.flow.ui.components.shared.MediaShortsShelf
 import io.github.aedev.flow.ui.components.shared.card.MediaVideoCard
-import io.github.aedev.flow.ui.components.shared.card.VideoCardLayout
 import io.github.aedev.flow.ui.components.shared.dpadFocusGroup
 import io.github.aedev.flow.ui.components.shared.rememberFeedGridPlan
+import kotlinx.coroutines.launch
 
 private val ShelfSpacing = 8.dp
 private val ErrorCardPadding = 4.dp
@@ -63,8 +68,11 @@ internal fun SubscriptionsFeedContent(
     onPostsClick: (() -> Unit)? = null,
     pinnedCount: Int = 0,
     onTogglePin: ((Channel) -> Unit)? = null,
+    topPadding: Dp = 0.dp,
+    onShowNewVideos: (() -> Unit)? = null,
 ) {
     val pullRefreshState = rememberPullToRefreshState()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(state.isLoading) {
         if (!state.isLoading) {
@@ -76,6 +84,7 @@ internal fun SubscriptionsFeedContent(
         isRefreshing = state.isLoading,
         onRefresh = onRefresh,
         state = pullRefreshState,
+        indicatorTopPadding = topPadding,
         modifier = modifier.fillMaxSize(),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -89,16 +98,15 @@ internal fun SubscriptionsFeedContent(
                     spansOwnRow = { false },
                     includeLastRun = true,
                     itemsKey = videos,
-                    compactRowSpacing = if (listMode) 0.dp else feedLayout.cardSpacing,
                 )
             LazyVerticalGrid(
                 columns = plan.cells,
                 state = gridState,
                 modifier = Modifier.fillMaxSize().dpadFocusGroup(),
-                contentPadding = plan.contentPadding(top = FeedTopPadding, bottom = flowBottomContentPadding()),
+                contentPadding = plan.contentPadding(top = FeedTopPadding + topPadding, bottom = flowBottomContentPadding()),
                 verticalArrangement = Arrangement.spacedBy(plan.rowSpacing),
             ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "subscriptions_header", contentType = "subscriptions_header", span = { GridItemSpan(maxLineSpan) }) {
                     Column {
                         SubscriptionsFeedHeader(
                             state = state,
@@ -138,7 +146,7 @@ internal fun SubscriptionsFeedContent(
                 }
 
                 if (showShorts && state.isShortsShelfEnabled && state.shorts.isNotEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "subscriptions_shorts", contentType = "subscriptions_shorts", span = { GridItemSpan(maxLineSpan) }) {
                         Column {
                             MediaShortsShelf(
                                 shorts = state.shorts,
@@ -157,18 +165,26 @@ internal fun SubscriptionsFeedContent(
                 itemsIndexed(
                     items = videos,
                     key = { _, video -> video.id },
-                    contentType = { _, _ -> "video" },
+                    contentType = { index, _ -> if (plan.isListCard(index)) "video_row" else "video_stacked" },
                     span = { index, _ -> plan.span(index, spansOwnRow = false, maxLineSpan = maxLineSpan) },
                 ) { index, video ->
                     MediaVideoCard(
                         video = video,
-                        layout = if (plan.isListCard(index)) VideoCardLayout.Row else VideoCardLayout.Stacked,
+                        spec = plan.videoCard(index),
                         onClick = { onVideoClick(video) },
-                        useInternalPadding = !feedLayout.cardsBleed,
-                        thumbnailWidth = plan.listThumbnailWidth,
-                        density = plan.cardDensity,
                     )
                 }
+            }
+            if (onShowNewVideos != null) {
+                FlowNewItemsButton(
+                    visible = state.hasHeldVideos,
+                    label = stringResource(R.string.home_new_videos),
+                    onClick = {
+                        onShowNewVideos()
+                        scope.launch { gridState.scrollToItem(0) }
+                    },
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = topPadding),
+                )
             }
         }
     }

@@ -1,6 +1,7 @@
 package io.github.aedev.flow.ui.screens.player.state
 
 import io.github.aedev.flow.data.local.VideoQuality
+import io.github.aedev.flow.data.model.RelatedCollection
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.innertube.models.response.PlayerResponse
 import io.github.aedev.flow.innertube.models.response.VideoChapter
@@ -9,12 +10,9 @@ import io.github.aedev.flow.player.error.VideoErrorMapper
 import io.github.aedev.flow.player.stream.ResolvedPlayback
 import io.github.aedev.flow.player.stream.StoryboardLevel
 import io.github.aedev.flow.player.stream.VideoQualityOptions
+import io.github.aedev.flow.player.stream.model.AudioStream
+import io.github.aedev.flow.player.stream.model.VideoStream
 import io.github.aedev.flow.ui.screens.player.SecondaryMetadata
-import io.github.aedev.flow.utils.ThumbnailUrlResolver
-import org.schabi.newpipe.extractor.stream.AudioStream
-import org.schabi.newpipe.extractor.stream.StreamInfo
-import org.schabi.newpipe.extractor.stream.StreamSegment
-import org.schabi.newpipe.extractor.stream.VideoStream
 
 /*
  * Every state transition the player screen makes while a load resolves, as pure functions over
@@ -39,6 +37,7 @@ internal fun VideoPlayerUiState.applyLocalCopyReady(
         cachedVideo = cachedVideo.withDownloadIdentity(videoId, step.downloadedVideo),
         localFilePath = step.localFilePath,
         localFileVideoId = videoId,
+        chapters = step.chapters.ifEmpty { chapters },
         offlineSponsorBlockSegments = step.offlineSegments,
         error = null,
         errorHint = null,
@@ -109,21 +108,8 @@ internal fun VideoPlayerUiState.applyVodStreams(
         storyboard = storyboard,
     )
 
-/**
- * Chapters read from the watch response, in the shape the seek bar and the chapter sheet take.
- *
- * Mapped to the extractor's segment type because that is what every chapter surface already reads;
- * the mapping is the one place that has to change when they stop being extractor types.
- */
-internal fun VideoPlayerUiState.applyChapters(chapters: List<VideoChapter>): VideoPlayerUiState =
-    copy(
-        chapters =
-            chapters.map { chapter ->
-                StreamSegment(chapter.title, chapter.startTimeSeconds).apply {
-                    previewUrl = chapter.thumbnailUrl
-                }
-            },
-    )
+/** Chapters read from the watch response, as every chapter surface reads them. */
+internal fun VideoPlayerUiState.applyChapters(chapters: List<VideoChapter>): VideoPlayerUiState = copy(chapters = chapters)
 
 /** A live stream whose manifest only InnerTube produced. */
 internal fun VideoPlayerUiState.applyLiveStreams(
@@ -138,10 +124,12 @@ internal fun VideoPlayerUiState.applyLiveStreams(
         errorOffersSessionReset = false,
         hlsUrl = hlsUrl,
         isLive = true,
+        isArchivedLivestream = false,
         isUpcoming = false,
         upcomingReleaseTimeMs = null,
         innerTubeVideoFormats = emptyList(),
         innerTubeAudioFormats = emptyList(),
+        highFrameRateHidden = false,
     )
 
 /** The InnerTube VOD path threw: the related lane it had already gathered survives the error. */
@@ -218,36 +206,21 @@ internal fun VideoPlayerUiState.applyChannelMetadata(result: SecondaryMetadata.C
 internal fun VideoPlayerUiState.applyRelatedVideos(
     videoId: String,
     videos: List<Video>,
+    upNextVideoId: String? = null,
+    continuation: String? = null,
+    collections: List<RelatedCollection> = emptyList(),
 ): VideoPlayerUiState =
     if (cachedVideo?.id != videoId) {
         this
     } else {
-        copy(relatedVideos = videos)
+        copy(
+            relatedVideos = videos,
+            upNextVideoId = upNextVideoId,
+            relatedContinuation = continuation,
+            relatedAppend = RelatedAppend.IDLE,
+            relatedCollections = collections,
+        )
     }
-
-/**
- * The video the session identity and the media notification are armed from once NewPipe's metadata
- * lands, or null when it carried no usable title and the screen keeps what it had.
- */
-internal fun VideoPlayerUiState.liveWatchFallbackVideo(
-    videoId: String,
-    streamInfo: StreamInfo,
-): Video =
-    Video(
-        id = videoId,
-        title = streamInfo.name ?: cachedVideo?.title ?: "Live",
-        channelName = streamInfo.uploaderName ?: cachedVideo?.channelName ?: "",
-        channelId = streamInfo.uploaderUrl?.substringAfterLast("/") ?: cachedVideo?.channelId ?: "",
-        thumbnailUrl =
-            streamInfo.thumbnails.maxByOrNull { it.height }?.url
-                ?: cachedVideo?.thumbnailUrl
-                ?: ThumbnailUrlResolver.normalizeVideoThumbnail(videoId, null),
-        duration = 0,
-        viewCount = streamInfo.viewCount,
-        uploadDate = "",
-        description = streamInfo.description?.content ?: cachedVideo?.description ?: "",
-        isLive = true,
-    )
 
 /**
  * The richest [Video] the screen holds for [videoId], or null when it holds none.

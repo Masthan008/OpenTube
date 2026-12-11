@@ -15,11 +15,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
+import io.github.aedev.flow.innertube.models.response.VideoChapter
 import io.github.aedev.flow.ui.components.shared.FlowBottomSheet
 import io.github.aedev.flow.ui.components.shared.FlowSegmentedGap
 import io.github.aedev.flow.ui.components.shared.FlowSheetHeader
@@ -28,11 +31,10 @@ import io.github.aedev.flow.ui.components.shared.flowSegmentShape
 import io.github.aedev.flow.ui.components.shared.rememberFlowBottomSheetState
 import io.github.aedev.flow.ui.components.shared.rememberMediaArtworkTint
 import io.github.aedev.flow.utils.formatDurationMillis
-import org.schabi.newpipe.extractor.stream.StreamSegment
 
 @Composable
 fun FlowChaptersBottomSheet(
-    chapters: List<StreamSegment>,
+    chapters: List<VideoChapter>,
     currentPosition: Long,
     durationMs: Long = 0L,
     onChapterClick: (Long) -> Unit,
@@ -54,6 +56,7 @@ fun FlowChaptersBottomSheet(
     // A tapped chapter is highlighted straight away instead of waiting for the playhead to report
     // it (#978), and keeps the highlight until the seek has really landed (#2104): see
     // [isReleasedAt] for the readings in between that would otherwise light up the chapter before it.
+    val haptics = LocalHapticFeedback.current
     var pendingSeek by remember(chapters) { mutableStateOf<PendingChapterSeek?>(null) }
     val heldChapterIndex =
         pendingSeek
@@ -131,10 +134,11 @@ fun FlowChaptersBottomSheet(
                     isCurrent = isCurrent,
                     progress = progress,
                     durationSeconds = durationSeconds,
-                    thumbnailUrl = chapter.previewUrl?.takeIf { it.isNotBlank() } ?: thumbnailUrl,
+                    thumbnailUrl = chapter.thumbnailUrl?.takeIf { it.isNotBlank() } ?: thumbnailUrl,
                     shape = flowSegmentShape(index, chapters.size),
                     tint = tint,
                     onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         pendingSeek = PendingChapterSeek(index, startTimeMs, currentPosition)
                         onChapterClick(startTimeMs)
                     },
@@ -144,7 +148,7 @@ fun FlowChaptersBottomSheet(
     }
 }
 
-private fun List<StreamSegment>.chapterStartMs(index: Int): Long? = getOrNull(index)?.let { it.startTimeSeconds.toLong() * 1000L }
+private fun List<VideoChapter>.chapterStartMs(index: Int): Long? = getOrNull(index)?.let { it.startTimeSeconds.toLong() * 1000L }
 
 @Composable
 private fun chaptersSubtitle(

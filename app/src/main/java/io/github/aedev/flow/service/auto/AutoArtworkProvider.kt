@@ -6,11 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import io.github.aedev.flow.BuildConfig
+import io.github.aedev.flow.service.MusicServiceState
 import kotlinx.coroutines.runBlocking
 import java.io.FileNotFoundException
 import java.net.URLDecoder
@@ -116,10 +118,24 @@ class AutoArtworkProvider : ContentProvider() {
             "content://" + BuildConfig.APPLICATION_ID + AUTHORITY_SUFFIX + "/" + ART_PATH + "?" + URL_PARAM + "="
 
         /**
-         * The artwork a session item carries: the car only loads `content://` artwork, also on its
-         * Now Playing screen, so web artwork goes through this provider. Anything else stays as it is.
+         * The artwork a session item carries: the web address, or this provider's form while a car is
+         * connected, since the car only loads `content://` artwork, also on its Now Playing screen.
          */
-        fun sessionArtworkUri(url: String): Uri? = uriFor(url) ?: Uri.parse(url)
+        fun sessionArtworkUri(url: String): Uri? =
+            Uri.parse(sessionArtworkUriString(url, Build.VERSION.SDK_INT, MusicServiceState.isCarConnected))
+
+        /**
+         * Only the car is granted this provider, and a System UI that opens a session's artwork URI
+         * itself gets a SecurityException. Android 11's catches only IOException and crashes (#2160),
+         * and a vendor's Android 12 appears to do the same, its restart locking the screen (#2553). So
+         * the provider form goes out only while a car needs it, and never on Android 11, where the
+         * System UI reads the same session.
+         */
+        internal fun sessionArtworkUriString(
+            url: String,
+            sdkInt: Int,
+            carConnected: Boolean,
+        ): String = if (carConnected && sdkInt != Build.VERSION_CODES.R) artworkUriString(url) ?: url else url
 
         /**
          * The web address behind one of this provider's URIs, for code that reads artwork back from

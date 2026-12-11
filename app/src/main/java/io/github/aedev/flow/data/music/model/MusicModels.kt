@@ -1,5 +1,6 @@
 package io.github.aedev.flow.data.music.model
 
+import io.github.aedev.flow.data.images.MusicArtwork
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.utils.ThumbnailUrlResolver
 import kotlinx.serialization.Serializable
@@ -23,6 +24,22 @@ fun Video.toMusicTrack(): MusicTrack =
         duration = duration,
         views = viewCount.coerceAtLeast(0),
         channelId = channelId,
+    )
+
+/** A song as the playlist tables store it: music playlists hold [Video] rows flagged as music. */
+internal fun MusicTrack.toPlaylistVideo(addedAt: Long): Video =
+    Video(
+        id = videoId,
+        title = title,
+        channelName = artist,
+        channelId = channelId,
+        thumbnailUrl = thumbnailUrl,
+        duration = duration,
+        viewCount = 0,
+        uploadDate = "",
+        timestamp = addedAt,
+        description = album,
+        isMusic = true,
     )
 
 /** A track opened in the video player, carrying what the list already showed for it. */
@@ -59,8 +76,17 @@ data class MusicTrack(
     val highResThumbnailUrl: String
         get() = ThumbnailUrlResolver.resolveMusicThumbnail(videoId, thumbnailUrl, 1080)
 
+    // Gson allocates tracks without running initializers, so the cache starts null rather than lazy.
+    @kotlin.jvm.Transient
+    @kotlinx.serialization.Transient
+    private var listThumbnailCache: String? = null
+
     val listThumbnailUrl: String
-        get() = ThumbnailUrlResolver.resolveMusicThumbnail(videoId, thumbnailUrl, 256)
+        get() =
+            listThumbnailCache
+                ?: ThumbnailUrlResolver.resolveMusicThumbnail(videoId, thumbnailUrl, MusicArtwork.LIST_SIZE).also {
+                    listThumbnailCache = it
+                }
 }
 
 @Serializable
@@ -141,6 +167,10 @@ data class ArtistDetails(
     val videos: List<MusicTrack> = emptyList(),
     val relatedArtists: List<ArtistDetails> = emptyList(),
     val featuredOn: List<MusicPlaylist> = emptyList(),
+    val livePerformances: List<MusicTrack> = emptyList(),
+    val artistPlaylists: List<MusicPlaylist> = emptyList(),
+    val latestRelease: ArtistRelease? = null,
+    val totalViewsText: String? = null,
     val isSubscribed: Boolean = false,
     val albumsBrowseId: String? = null,
     val albumsParams: String? = null,
@@ -154,6 +184,14 @@ data class ArtistDetails(
     /** The header's artist mix. */
     val radioPlaylistId: String? = null,
     val radioParams: String? = null,
+)
+
+/** The artist's newest single or album: [playlistId] plays it, [release] opens it. */
+data class ArtistRelease(
+    val release: MusicPlaylist,
+    val playlistId: String,
+    val year: Int,
+    val isSingle: Boolean,
 )
 
 /** A link over the characters of a text from [start] up to [end]. */

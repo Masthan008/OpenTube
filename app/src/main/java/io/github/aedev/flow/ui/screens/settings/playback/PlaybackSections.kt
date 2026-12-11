@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.PlayerRelatedCardStyle
+import io.github.aedev.flow.data.local.SeekIndicatorStyle
 import io.github.aedev.flow.data.local.SpeedSwipeSide
 import io.github.aedev.flow.service.SessionLyricDelay
 import io.github.aedev.flow.ui.components.equalizer.equalizerSummary
@@ -17,6 +18,7 @@ import io.github.aedev.flow.ui.components.settings.SettingsListScope
 import io.github.aedev.flow.ui.components.settings.SettingsTarget
 import io.github.aedev.flow.ui.components.settings.SettingsToggleGroupRow
 import io.github.aedev.flow.ui.components.settings.choice
+import io.github.aedev.flow.ui.components.settings.isNew
 import io.github.aedev.flow.ui.components.settings.nav
 import io.github.aedev.flow.ui.components.settings.slider
 import io.github.aedev.flow.ui.components.settings.switch
@@ -79,6 +81,7 @@ internal fun SettingsListScope.playbackSections(
             valueText = { equalizerSummary() },
         )
         switch(PlaybackIndex.normalizeVolume, viewModel.normalizeVolume, viewModel::setNormalizeVolume)
+        switch(PlaybackIndex.stableVolume, viewModel.stableVolume, viewModel::setStableVolume)
     }
     group(key = "playback.speed", header = R.string.settings_section_speed) {
         switch(PlaybackIndex.rememberSpeed, viewModel.rememberSpeed, viewModel::setRememberSpeed)
@@ -108,6 +111,22 @@ internal fun SettingsListScope.playbackSections(
                 val zone by viewModel.seekZone.collectAsStateWithLifecycle()
                 stringResource(zone.labelRes())
             }
+            entryRow(PlaybackGesturesIndex.seekIndicator) { shape ->
+                val selected by viewModel.seekIndicatorStyle.collectAsStateWithLifecycle()
+                SettingsToggleGroupRow(
+                    title = stringResource(PlaybackGesturesIndex.seekIndicator.title),
+                    summary = stringResource(R.string.player_settings_seek_indicator_summary),
+                    options =
+                        listOf(
+                            FlowToggleOption(SeekIndicatorStyle.DOME, stringResource(R.string.player_settings_seek_indicator_dome)),
+                            FlowToggleOption(SeekIndicatorStyle.PILL, stringResource(R.string.player_settings_seek_indicator_pill)),
+                        ),
+                    selected = selected,
+                    onSelected = viewModel::setSeekIndicatorStyle,
+                    shape = shape,
+                    titleBadge = PlaybackGesturesIndex.seekIndicator.isNew(),
+                )
+            }
         }
         switch(
             PlaybackGesturesIndex.brightnessGesture,
@@ -126,7 +145,15 @@ internal fun SettingsListScope.playbackSections(
         choice(PlaybackGesturesIndex.speedSwipe, onClick = { openDialog(PlaybackDialog.SPEED_SWIPE_SIDE) }) {
             speedSwipeSideLabel(state.speedSwipeSide)
         }
-        if (state.speedSwipeSide != SpeedSwipeSide.OFF || state.musicSideSwipes) {
+        switch(
+            PlaybackGesturesIndex.holdSpeedSlide,
+            viewModel.holdSpeedSlide,
+            viewModel::setHoldSpeedSlide,
+            enabled = state.holdSpeedOn,
+        )
+        switch(PlaybackGesturesIndex.twoFingerSpeedSwipe, viewModel.twoFingerSpeedSwipe, viewModel::setTwoFingerSpeedSwipe)
+        val holdSlides = state.holdSpeedOn && state.holdSpeedSlide
+        if (state.speedSwipeSide != SpeedSwipeSide.OFF || state.twoFingerSpeedSwipe || state.musicSpeedSwipe || holdSlides) {
             choice(PlaybackGesturesIndex.speedSwipeStep, onClick = { openDialog(PlaybackDialog.SPEED_SWIPE_STEP) }) {
                 val step by viewModel.speedSwipeStep.collectAsStateWithLifecycle()
                 speedSwipeStepLabel(step)
@@ -139,6 +166,7 @@ internal fun SettingsListScope.playbackSections(
     }
     group(key = "playback.buttons", header = R.string.settings_section_player_buttons) {
         switch(PlaybackIndex.castButton, viewModel.castButton, viewModel::setCastButton)
+        switch(PlaybackIndex.audioOnlyButton, viewModel.audioOnlyButton, viewModel::setAudioOnlyButton)
         switch(PlaybackIndex.captionsButton, viewModel.captionsButton, viewModel::setCaptionsButton)
         switch(PlaybackIndex.pipButton, viewModel.pipButton, viewModel::setPipButton)
         switch(PlaybackIndex.autoplayButton, viewModel.autoplayButton, viewModel::setAutoplayButton)
@@ -153,6 +181,10 @@ internal fun SettingsListScope.playbackSections(
         switch(PlaybackIndex.autoPip, viewModel.autoPip, viewModel::setAutoPip)
         switch(PlaybackIndex.continueWatchingMiniPlayer, viewModel.continueWatchingMiniPlayer, viewModel::setContinueWatchingMiniPlayer)
         switch(PlaybackIndex.minimizeToAudioBar, viewModel.minimizeToAudioBar, viewModel::setMinimizeToAudioBar)
+        choice(PlaybackIndex.audioBarTap, onClick = { openDialog(PlaybackDialog.AUDIO_BAR_TAP) }) {
+            val tap by viewModel.audioBarTap.collectAsStateWithLifecycle()
+            audioBarTapLabel(tap)
+        }
         switch(PlaybackIndex.restoreMusicMiniPlayer, viewModel.restoreMusicMiniPlayer, viewModel::setRestoreMusicMiniPlayer)
         switch(PlaybackIndex.openMusicPlayerOnPlay, viewModel.openMusicPlayerOnPlay, viewModel::setOpenMusicPlayerOnPlay)
     }
@@ -167,11 +199,13 @@ internal fun SettingsListScope.playbackSections(
         }
         switch(PlaybackIndex.autoCaptions, viewModel.autoCaptions, viewModel::setAutoCaptions)
     }
-    watchPageSection(viewModel, state)
+    watchPageSection(viewModel, state, openDialog)
     shortsPlayerSection(viewModel, state, openDialog)
     group(key = "playback.music", header = R.string.settings_section_music) {
         switch(PlaybackIndex.endlessRadio, viewModel.endlessRadio, viewModel::setEndlessRadio)
+        switch(PlaybackIndex.similarMix, viewModel.similarMix, viewModel::setSimilarMix)
         switch(PlaybackIndex.pauseMusicWhenMuted, viewModel.pauseMusicWhenMuted, viewModel::setPauseMusicWhenMuted)
+        switch(PlaybackIndex.musicNormalizeVolume, viewModel.musicNormalizeVolume, viewModel::setMusicNormalizeVolume)
         switch(PlaybackCrossfadeIndex.crossfade, viewModel.crossfadeEnabled, viewModel::setCrossfadeEnabled)
         if (state.crossfadeEnabled) {
             choice(PlaybackCrossfadeIndex.crossfadeDuration, onClick = { openDialog(PlaybackDialog.CROSSFADE_DURATION) }) {
@@ -186,9 +220,32 @@ internal fun SettingsListScope.playbackSections(
                 crossfadeCurveLabel(curve)
             }
         }
+        choice(
+            PlaybackCrossfadeIndex.trackGap,
+            enabled = !state.crossfadeEnabled,
+            onClick = { openDialog(PlaybackDialog.TRACK_GAP) },
+        ) {
+            if (state.crossfadeEnabled) {
+                stringResource(R.string.settings_track_gap_crossfade_on)
+            } else {
+                val ms by viewModel.trackGapMs.collectAsStateWithLifecycle()
+                trackGapLabel(ms.toLong())
+            }
+        }
+        if (state.trackGapOn && !state.crossfadeEnabled) {
+            switch(PlaybackCrossfadeIndex.trackGapKeepAlbums, viewModel.trackGapKeepAlbums, viewModel::setTrackGapKeepAlbums)
+        }
+        switch(PlaybackCrossfadeIndex.pauseFade, viewModel.pauseFadeEnabled, viewModel::setPauseFadeEnabled)
+        if (state.pauseFadeEnabled) {
+            choice(PlaybackCrossfadeIndex.pauseFadeDuration, onClick = { openDialog(PlaybackDialog.PAUSE_FADE_DURATION) }) {
+                val ms by viewModel.pauseFadeMs.collectAsStateWithLifecycle()
+                pauseFadeDurationLabel(ms.toLong())
+            }
+        }
         switch(PlaybackIndex.musicResume, viewModel.musicResume, viewModel::setMusicResume)
         switch(PlaybackIndex.resumeFromHeadphones, viewModel.resumeFromHeadphones, viewModel::setResumeFromHeadphones)
-        switch(PlaybackIndex.musicSideSwipes, viewModel.musicSideSwipes, viewModel::setMusicSideSwipes)
+        switch(PlaybackIndex.musicSpeedSwipe, viewModel.musicSpeedSwipe, viewModel::setMusicSpeedSwipe)
+        switch(PlaybackIndex.musicVolumeSwipe, viewModel.musicVolumeSwipe, viewModel::setMusicVolumeSwipe)
         switch(PlaybackIndex.musicVideoSwitch, viewModel.musicVideoSwitch, viewModel::setMusicVideoSwitch)
         entryRow(PlaybackIndex.lockScreenPlayer) { shape ->
             LockScreenPlayerSwitch(viewModel.lockScreenPlayer, viewModel::setLockScreenPlayer, shape)
@@ -226,8 +283,10 @@ internal fun SettingsListScope.playbackSections(
 private fun SettingsListScope.watchPageSection(
     viewModel: PlaybackSettingsViewModel,
     state: PlaybackStructure,
+    openDialog: (PlaybackDialog) -> Unit,
 ) = group(key = "playback.watch_page", header = R.string.settings_section_watch_page) {
     switch(PlaybackIndex.relatedVideos, viewModel.relatedVideos, viewModel::setRelatedVideos)
+    switch(PlaybackIndex.relatedCollections, viewModel.relatedCollections, viewModel::setRelatedCollections)
     row(PlaybackIndex.relatedCardStyle.key) { shape ->
         val selected by viewModel.relatedCardStyle.collectAsStateWithLifecycle()
         SettingsToggleGroupRow(
@@ -259,6 +318,12 @@ private fun SettingsListScope.watchPageSection(
             onSelected = viewModel::setTitleLines,
             shape = shape,
         )
+    }
+    switch(PlaybackIndex.hashtagsAboveTitle, viewModel.hashtagsAboveTitle, viewModel::setHashtagsAboveTitle)
+    choice(PlaybackIndex.watchActions, onClick = { openDialog(PlaybackDialog.WATCH_ACTIONS) }) {
+        val actions by viewModel.watchActions.collectAsStateWithLifecycle()
+        val names = actions.filter { it.visible }.map { stringResource(it.action.label) }
+        names.joinToString().ifEmpty { stringResource(R.string.settings_watch_actions_all_hidden) }
     }
     switch(PlaybackIndex.comments, viewModel.comments, viewModel::setComments)
     switch(PlaybackIndex.commentsPreview, viewModel.commentsPreview, viewModel::setCommentsPreview, enabled = state.comments)

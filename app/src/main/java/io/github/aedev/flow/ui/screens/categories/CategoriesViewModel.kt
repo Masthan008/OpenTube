@@ -11,6 +11,8 @@ import androidx.paging.filter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.aedev.flow.R
+import io.github.aedev.flow.data.contentfilter.MembersOnlyFilter
+import io.github.aedev.flow.data.contentfilter.withoutMembersOnly
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.data.paging.FeedTabPagingSource
@@ -24,7 +26,7 @@ import io.github.aedev.flow.innertube.pages.explore.ExploreDestinationPage
 import io.github.aedev.flow.innertube.pages.explore.ExploreSectionKind
 import io.github.aedev.flow.innertube.pages.renderer.FeedItem
 import io.github.aedev.flow.innertube.pages.renderer.FeedShelf
-import io.github.aedev.flow.ui.components.categories.categoryErrorRes
+import io.github.aedev.flow.utils.LoadErrorKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -76,14 +78,27 @@ class CategoriesViewModel
         private val repository: YouTubeRepository,
         private val preferences: PlayerPreferences,
         @ApplicationContext private val context: Context,
+        private val membersOnly: MembersOnlyFilter,
     ) : ViewModel() {
-        private val _uiState = MutableStateFlow(CategoriesUiState())
+        private val _uiState = MutableStateFlow(CategoriesUiState(isLoading = true))
         val uiState: StateFlow<CategoriesUiState> = _uiState.asStateFlow()
 
-        /** The shelves to draw: [CategoriesUiState.shelves] without Shorts while they are switched off (#1507). */
+        /** Null until the preference is read, so nothing with Shorts is drawn before it is known. */
+        private val shortsEnabled: StateFlow<Boolean?> =
+            preferences.shortsContentEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), null)
+
+        /**
+         * The shelves to draw: [CategoriesUiState.shelves] without Shorts while they are switched off (#1507), and
+         * without members-only videos while those are hidden (#2575).
+         */
         val visibleShelves: StateFlow<List<FeedShelf>> =
-            combine(_uiState.map { it.shelves }.distinctUntilChanged(), preferences.shortsContentEnabled) { shelves, shortsEnabled ->
-                if (shortsEnabled) shelves else shelves.withoutShorts()
+            combine(
+                _uiState.map { it.shelves }.distinctUntilChanged(),
+                shortsEnabled.filterNotNull(),
+                membersOnly.hides,
+            ) { shelves, shortsEnabled, hideMembersOnly ->
+                val withShorts = if (shortsEnabled) shelves else shelves.withoutShorts()
+                if (hideMembersOnly) withShorts.withoutMembersOnly() else withShorts
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_GRACE_MS), emptyList())
 
         val trendingRegion: StateFlow<String> =
@@ -127,7 +142,8 @@ class CategoriesViewModel
         val gridItems: Flow<PagingData<FeedItem>> =
             gridKey
                 .filterNotNull()
-                .flatMapLatest { key ->
+                .combine(membersOnly.hides, ::Pair)
+                .flatMapLatest { (key, hideMembersOnly) ->
                     Pager(
                         config =
                             PagingConfig(
@@ -141,6 +157,7 @@ class CategoriesViewModel
                                 browseId = key.browseId,
                                 params = key.params,
                                 kind = ChannelTabKind.Videos,
+                                hideMembersOnly = hideMembersOnly,
                             )
                         },
                     ).flow
@@ -151,15 +168,24 @@ class CategoriesViewModel
 
         private var loadJob: Job? = null
 
+        /** Set once anything has been loaded, so a tap during the start read is not overridden. */
+        private var started = false
+
         init {
             viewModelScope.launch {
                 _uiState.update { it.copy(isListView = preferences.categoriesIsListView.first()) }
             }
-            load(CATEGORY_TABS.first().destination)
+            viewModelScope.launch {
+                val start = exploreStartDestination(preferences.exploreStartCategory.first(), preferences.exploreLastCategory.first())
+                if (started) return@launch
+                _uiState.update { it.copy(selected = start) }
+                load(start)
+            }
         }
 
         fun select(destination: ExploreDestination) {
             if (_uiState.value.selected == destination) return
+            viewModelScope.launch { preferences.setExploreLastCategory(destination.name) }
             _uiState.update {
                 CategoriesUiState(
                     selected = destination,
@@ -168,6 +194,31 @@ class CategoriesViewModel
                 )
             }
             load(destination)
+        }
+
+        /**
+         * A category beside the selected one, seen mid-swipe: what the cache holds for its first
+         * sub-tab, or a skeleton. It never loads, so swiping across categories fetches nothing until
+         * one settles. The paged Gaming grid lives only in the selected page and is never cached.
+         */
+        fun preview(destination: ExploreDestination): CategoriesUiState {
+            val key = CacheKey(destination, destination.params)
+            // Iterating leaves an access-ordered map's order alone, where get() would count as a use.
+            val cached =
+                cache.entries
+                    .firstOrNull { it.key == key }
+                    ?.value
+                    .takeIf { destination.kind != ExploreSectionKind.GRID }
+            val shelves = cached?.shelves.orEmpty()
+            return CategoriesUiState(
+                selected = destination,
+                sectionKind = destination.kind,
+                shelves = if (shortsEnabled.value == true) shelves else shelves.withoutShorts(),
+                chartEntries = cached?.chartEntries.orEmpty(),
+                chartTitle = cached?.chartTitle,
+                isLoading = cached == null,
+                isListView = _uiState.value.isListView,
+            )
         }
 
         /** Opens a shelf's "see all" as a paged grid, keeping the destination tab selected. */
@@ -221,6 +272,7 @@ class CategoriesViewModel
             params: String? = destination.params,
         ) {
             loadJob?.cancel()
+            started = true
             val key = CacheKey(destination, params)
             val cached = cache[key]
             _uiState.update {
@@ -368,7 +420,7 @@ class CategoriesViewModel
             _uiState.update {
                 it.copy(
                     isLoading = false,
-                    error = context.getString(categoryErrorRes(error)),
+                    error = context.getString(LoadErrorKind.of(error).messageRes(R.string.error_failed_to_load_videos)),
                 )
             }
         }
@@ -381,5 +433,5 @@ private const val PAGE_SIZE = 20
 private const val PREFETCH_DISTANCE = 6
 private const val SUBSCRIPTION_GRACE_MS = 5_000L
 private const val CACHE_TTL_MS = 5 * 60 * 1000L
-private const val CACHE_ENTRIES = 4
+private const val CACHE_ENTRIES = 7
 private const val CACHE_LOAD_FACTOR = 0.75f

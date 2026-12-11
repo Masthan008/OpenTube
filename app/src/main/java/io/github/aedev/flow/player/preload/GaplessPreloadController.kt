@@ -4,16 +4,17 @@ import android.content.Context
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.PlayerMessage
 import androidx.media3.exoplayer.source.MediaSource
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.player.stream.InnerTubeVideoStreamExtractor
 import io.github.aedev.flow.player.stream.ResolvedStreamData
+import io.github.aedev.flow.player.stream.model.StreamType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.schabi.newpipe.extractor.stream.StreamType
 
 internal data class PreloadTarget(
     val video: Video,
@@ -48,8 +49,12 @@ internal class GaplessPreloadController(
     private val resolveStreams: suspend (Video, Context) -> ResolvedStreamData?,
     private val hasLocalCopy: suspend (Video) -> Boolean,
     private val buildMediaSource: (ResolvedStreamData, Context) -> MediaSource?,
+    private val isForegroundVideo: () -> Boolean,
+    private val isDataSaverOn: (Context) -> Boolean,
+    private val nextVideoPreload: (Context) -> ExoPlayer.PreloadConfiguration,
     private val log: (String) -> Unit,
     private val isGone: (String) -> Boolean = InnerTubeVideoStreamExtractor::isGone,
+    private val playsSabrSession: () -> Boolean = { false },
 ) {
     private companion object {
         const val TAG = "GaplessPreload"
@@ -63,6 +68,9 @@ internal class GaplessPreloadController(
 
     private var job: Job? = null
     private var retryJob: Job? = null
+
+    // Fires schedule() again once a foreground video reaches its preload point; a player event, not a poll.
+    private var deferredStart: PlayerMessage? = null
     private var attemptVideoId: String? = null
     private var attemptNextVideoId: String? = null
     private var retryCount: Int = 0
@@ -91,6 +99,10 @@ internal class GaplessPreloadController(
         if (existing != null && existing.data.enrichedVideo.id != target.video.id) {
             Log.d(TAG, "Replacing stale preload ${existing.data.enrichedVideo.id} with ${target.video.id} ($reason)")
             clear()
+        } else if (existing != null && existing.fromQueue != target.fromQueue) {
+            // Queueing the related video already appended for autoplay keeps the window, but its
+            // promotion must now move the queue on, or the next Next plays it again.
+            preloaded = existing.copy(fromQueue = target.fromQueue)
         }
 
         if (job?.isActive == true && attemptNextVideoId != target.video.id) {
@@ -105,8 +117,13 @@ internal class GaplessPreloadController(
         schedule()
     }
 
-    /** Starts preloading the next video, unless the player or the session says not to. */
-    fun schedule() {
+    /**
+     * Starts preloading the next video, unless the player or the session says not to.
+     *
+     * @param atPreloadPoint the foreground video reached [PreloadStartPolicy]'s point, so its
+     *   position is not checked again.
+     */
+    fun schedule(atPreloadPoint: Boolean = false) {
         if (isLooping()) {
             log("schedulePreloadNext skipped looping")
             return
@@ -146,6 +163,15 @@ internal class GaplessPreloadController(
             log("schedulePreloadNext skipped duplicate attempt next=${target.video.id}")
             return
         }
+        if (isForegroundVideo()) {
+            if (context()?.let(isDataSaverOn) == true) {
+                cancelDeferredStart()
+                log("schedulePreloadNext skipped data saver in foreground")
+                return
+            }
+            if (!atPreloadPoint && deferUntilPreloadPoint(p)) return
+        }
+        cancelDeferredStart()
 
         attemptVideoId = currentId
         attemptNextVideoId = target.video.id
@@ -153,6 +179,40 @@ internal class GaplessPreloadController(
         retryJob = null
         log("schedulePreloadNext start next=${target.video.id} fromQueue=${target.fromQueue}")
         job = scope.launch { runPreload(currentId, target) }
+    }
+
+    /** Holds a foreground preload until [PreloadStartPolicy]'s point; true when it must wait. */
+    private fun deferUntilPreloadPoint(p: ExoPlayer): Boolean {
+        val startAtMs = PreloadStartPolicy.startPositionMs(p.duration)
+        if (p.currentPosition >= startAtMs) return false
+        if (deferredStart?.let { !it.isCanceled && it.positionMs == startAtMs && it.mediaItemIndex == p.currentMediaItemIndex } == true) {
+            return true
+        }
+        cancelDeferredStart()
+        deferredStart =
+            p
+                .createMessage { _, _ ->
+                    deferredStart = null
+                    log("schedulePreloadNext preload point reached")
+                    schedule(atPreloadPoint = true)
+                }.setLooper(p.applicationLooper)
+                .setPosition(p.currentMediaItemIndex, startAtMs)
+                .setDeleteAfterDelivery(true)
+                .send()
+        log("schedulePreloadNext deferred until ${startAtMs}ms of ${p.duration}ms in foreground")
+        return true
+    }
+
+    /** A seek can jump over the preload point, which the pending message would then never reach. */
+    fun onSeek() {
+        if (deferredStart == null) return
+        cancelDeferredStart()
+        schedule()
+    }
+
+    private fun cancelDeferredStart() {
+        deferredStart?.cancel()
+        deferredStart = null
     }
 
     private suspend fun runPreload(
@@ -168,6 +228,12 @@ internal class GaplessPreloadController(
                 log("schedulePreloadNext next=${nextVideo.id} is downloaded; advance plays the file")
                 return
             }
+            // The client that gave this video a SABR session gives the next one a session too, which
+            // only the advance can open: resolving it now would be a second /player call for nothing.
+            if (playsSabrSession()) {
+                log("schedulePreloadNext current plays a SABR session; skip next=${nextVideo.id}")
+                return
+            }
             val resolved =
                 resolveStreams(nextVideo, ctx) ?: run {
                     // Every client already said the video is removed; another ladder run says it again.
@@ -177,6 +243,11 @@ internal class GaplessPreloadController(
                 }
             if (resolved.streamType == StreamType.LIVE_STREAM) {
                 log("schedulePreloadNext resolved live next=${nextVideo.id}; skip")
+                return
+            }
+            // A SABR session is opened by the player for the window it plays, so the advance loads it.
+            if (resolved.extraction?.isSabrSessionOnly == true) {
+                log("schedulePreloadNext resolved a SABR session next=${nextVideo.id}; skip")
                 return
             }
             val pl = player() ?: return
@@ -190,6 +261,7 @@ internal class GaplessPreloadController(
                     log("schedulePreloadNext mediaSource failed next=${nextVideo.id}")
                     return
                 }
+            pl.preloadConfiguration = PreloadPolicy.configuration(pl.repeatMode, pl.mediaItemCount + 1, nextVideoPreload(ctx))
             pl.addMediaSource(source)
             preloaded = PreloadedNext(resolved, target.fromQueue)
             retryCount = 0
@@ -264,15 +336,18 @@ internal class GaplessPreloadController(
         attemptVideoId = null
         attemptNextVideoId = null
         retryCount = 0
+        val p = player()
         if (preloaded != null) {
             preloaded = null
-            val p = player()
             if (p != null && p.mediaItemCount > 1) {
                 val current = p.currentMediaItemIndex
                 for (i in p.mediaItemCount - 1 downTo current + 1) {
                     runCatching { p.removeMediaItem(i) }
                 }
             }
+        }
+        if (p != null && p.preloadConfiguration.targetPreloadDurationUs != ExoPlayer.PreloadConfiguration.DEFAULT.targetPreloadDurationUs) {
+            p.preloadConfiguration = ExoPlayer.PreloadConfiguration.DEFAULT
         }
     }
 
@@ -296,6 +371,7 @@ internal class GaplessPreloadController(
     }
 
     private fun cancelJobs() {
+        cancelDeferredStart()
         job?.cancel()
         job = null
         retryJob?.cancel()

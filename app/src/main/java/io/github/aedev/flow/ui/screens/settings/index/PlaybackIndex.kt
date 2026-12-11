@@ -164,12 +164,21 @@ internal object PlaybackIndex {
             keywords = R.string.settings_keywords_gestures,
             section = R.string.settings_section_speed,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val normalizeVolume =
         SettingEntry(
             key = "playback.normalize_volume",
             title = R.string.player_settings_normalize_volume,
             summary = R.string.player_settings_normalize_volume_summary,
+            section = R.string.eq_settings_section,
+            destination = page,
+        )
+    val stableVolume =
+        SettingEntry(
+            key = "playback.stable_volume",
+            title = R.string.player_settings_stable_volume,
+            summary = R.string.player_settings_stable_volume_summary,
             section = R.string.eq_settings_section,
             destination = page,
         )
@@ -180,6 +189,16 @@ internal object PlaybackIndex {
             summary = R.string.player_settings_overlay_cast_subtitle,
             section = R.string.settings_section_player_buttons,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
+        )
+    val audioOnlyButton =
+        SettingEntry(
+            key = "playback.audio_only_button",
+            title = R.string.player_settings_overlay_audio_only,
+            summary = R.string.player_settings_overlay_audio_only_subtitle,
+            section = R.string.settings_section_player_buttons,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val captionsButton =
         SettingEntry(
@@ -221,6 +240,7 @@ internal object PlaybackIndex {
             summary = R.string.player_settings_overlay_lock_mode_subtitle,
             section = R.string.settings_section_player_buttons,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val speedIndicator =
         SettingEntry(
@@ -279,6 +299,13 @@ internal object PlaybackIndex {
             section = R.string.settings_section_pip,
             destination = page,
         )
+    val audioBarTap =
+        SettingEntry(
+            key = "playback.audio_bar_tap",
+            title = R.string.player_settings_audio_bar_tap_title,
+            section = R.string.settings_section_pip,
+            destination = page,
+        )
     val restoreMusicMiniPlayer =
         SettingEntry(
             key = "playback.restore_music_mini_player",
@@ -327,6 +354,15 @@ internal object PlaybackIndex {
             section = R.string.settings_section_watch_page,
             destination = page,
         )
+    val relatedCollections =
+        SettingEntry(
+            key = "playback.related_collections",
+            title = R.string.settings_related_collections_title,
+            summary = R.string.settings_related_collections_subtitle,
+            keywords = R.string.settings_keywords_related_collections,
+            section = R.string.settings_section_watch_page,
+            destination = page,
+        )
     val relatedCardStyle =
         SettingEntry(
             key = "playback.related_card_style",
@@ -342,6 +378,25 @@ internal object PlaybackIndex {
             summary = R.string.content_settings_video_title_lines_subtitle,
             section = R.string.settings_section_watch_page,
             destination = page,
+        )
+    val hashtagsAboveTitle =
+        SettingEntry(
+            key = "playback.hashtags_above_title",
+            title = R.string.settings_hashtags_above_title,
+            summary = R.string.settings_hashtags_above_title_summary,
+            keywords = R.string.settings_keywords_hashtags_above_title,
+            section = R.string.settings_section_watch_page,
+            destination = page,
+        )
+    val watchActions =
+        SettingEntry(
+            key = "playback.watch_actions",
+            title = R.string.settings_watch_actions_title,
+            summary = R.string.settings_watch_actions_summary,
+            keywords = R.string.settings_keywords_watch_actions,
+            section = R.string.settings_section_watch_page,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val comments =
         SettingEntry(
@@ -391,11 +446,27 @@ internal object PlaybackIndex {
             section = R.string.settings_section_music,
             destination = page,
         )
+    val similarMix =
+        SettingEntry(
+            key = "playback.radio_similar_mix",
+            title = R.string.music_radio_similar_mix_title,
+            summary = R.string.music_radio_similar_mix_desc,
+            section = R.string.settings_section_music,
+            destination = page,
+        )
     val pauseMusicWhenMuted =
         SettingEntry(
             key = "playback.pause_music_when_muted",
             title = R.string.settings_pause_music_muted_title,
             summary = R.string.settings_pause_music_muted_summary,
+            section = R.string.settings_section_music,
+            destination = page,
+        )
+    val musicNormalizeVolume =
+        SettingEntry(
+            key = "playback.music_normalize_volume",
+            title = R.string.music_normalize_volume_title,
+            summary = R.string.music_normalize_volume_desc,
             section = R.string.settings_section_music,
             destination = page,
         )
@@ -415,13 +486,23 @@ internal object PlaybackIndex {
             section = R.string.settings_section_music,
             destination = page,
         )
-    val musicSideSwipes =
+    val musicSpeedSwipe =
         SettingEntry(
-            key = "playback.music_side_swipes",
-            title = R.string.settings_music_side_swipes_title,
-            summary = R.string.settings_music_side_swipes_summary,
+            key = "playback.music_speed_swipe",
+            title = R.string.settings_music_speed_swipe_title,
+            summary = R.string.settings_music_speed_swipe_summary,
             section = R.string.settings_section_music,
             destination = page,
+            availability = SettingAvailability.NotOnTv,
+        )
+    val musicVolumeSwipe =
+        SettingEntry(
+            key = "playback.music_volume_swipe",
+            title = R.string.settings_music_volume_swipe_title,
+            summary = R.string.settings_music_volume_swipe_summary,
+            section = R.string.settings_section_music,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
         )
     val musicVideoSwitch =
         SettingEntry(
@@ -439,6 +520,7 @@ internal object PlaybackIndex {
             section = R.string.settings_section_music,
             destination = page,
             keywords = R.string.settings_keywords_lock_screen_player,
+            availability = SettingAvailability.NotOnTv,
         )
 
     val all =
@@ -456,6 +538,7 @@ internal object PlaybackIndex {
             playDuringCalls,
             pauseVideoWhenMuted,
             normalizeVolume,
+            stableVolume,
             rememberSpeed,
             musicNormalSpeed,
             speedPerChannel,
@@ -467,6 +550,7 @@ internal object PlaybackIndex {
             PlaybackGesturesIndex.all +
             listOf(
                 castButton,
+                audioOnlyButton,
                 captionsButton,
                 pipButton,
                 autoplayButton,
@@ -479,14 +563,18 @@ internal object PlaybackIndex {
                 autoPip,
                 continueWatchingMiniPlayer,
                 minimizeToAudioBar,
+                audioBarTap,
                 restoreMusicMiniPlayer,
                 openMusicPlayerOnPlay,
                 audioLanguage,
                 subtitleLanguage,
                 autoCaptions,
                 relatedVideos,
+                relatedCollections,
                 relatedCardStyle,
                 titleLines,
+                hashtagsAboveTitle,
+                watchActions,
                 comments,
                 commentsPreview,
                 commentGifs,
@@ -496,13 +584,16 @@ internal object PlaybackIndex {
             PlaybackShortsIndex.all +
             listOf(
                 endlessRadio,
+                similarMix,
                 pauseMusicWhenMuted,
+                musicNormalizeVolume,
             ) +
             PlaybackCrossfadeIndex.all +
             listOf(
                 musicResume,
                 resumeFromHeadphones,
-                musicSideSwipes,
+                musicSpeedSwipe,
+                musicVolumeSwipe,
                 musicVideoSwitch,
                 lockScreenPlayer,
             ) +

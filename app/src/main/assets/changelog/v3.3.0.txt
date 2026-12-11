@@ -1,0 +1,10 @@
+OPENTUBE CHANGE LOG
+VERSION: 3.3.0
+DATE: 2026-12-11
+STATUS: stable
+
+HIGHLIGHTS
+- Navigation & Motion Polish: Tab fade-through transitions alongside OpenAnimation page transitions, SharedArtwork shared-element transitions into playlists/albums, scroll-under translucent headers with top-bar pin toggle, bottom bar riding the player, pinch-to-resize mini player, and fine-scrubbing gestures
+- Player & Live DVR Upgrades: Save current video frame as PNG, hold Space to speed up, audio-bar control card, Stable Volume, 30 fps quality cap, customizable watch action row and Share Sheet, full live DVR segment window with behind-live badge and stall jump-back, and elliptical live ambient lighting
+- Music Player, Discovery & Recognition: Tap cover for Immersive or full-screen artwork with lyrics, Classic and Vintage transport button styles, customizable action row, pause/play fade, gap between songs, Spotify Canvas loops, Discover/endless radio similarity fallback, forming-shapes song recognition, and Spotify Exportify CSV import
+- Playback Engine, Privacy & Battery: On-device QuackJS signature/n-param solver, Web and Mobile-Web homepage PO tokens for SABR, stream client picker, threaded comments with creator hearts, up to 20 profiles, customizable Discord Rich Presence, scrobble webhooks, and battery/memory audit fixes alongside Share Together and Origin Island

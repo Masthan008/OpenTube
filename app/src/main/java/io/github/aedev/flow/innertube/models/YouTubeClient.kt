@@ -1,6 +1,8 @@
 package io.github.aedev.flow.innertube.models
 
 import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Which attestation runtime mints a PO Token this client's requests will be accepted with.
@@ -35,7 +37,8 @@ data class YouTubeClient(
     val androidSdkVersion: String? = null,
     val originalUrl: String? = null,
     val platform: String? = null,
-    val utcOffsetMinutes: Int? = null,
+    /** Whether the context carries the device's time zone, which web clients render server-side times in. */
+    val sendsTimeZone: Boolean = false,
     val buildId: String? = null,
     val cronetVersion: String? = null,
     val packageName: String? = null,
@@ -63,6 +66,8 @@ data class YouTubeClient(
         locale: YouTubeLocale,
         visitorData: String?,
         dataSyncId: String?,
+        zone: ZoneId = ZoneId.systemDefault(),
+        now: Instant = Instant.now(),
     ) = Context(
         client =
             Context.Client(
@@ -75,7 +80,8 @@ data class YouTubeClient(
                 androidSdkVersion = androidSdkVersion,
                 originalUrl = originalUrl,
                 platform = platform,
-                utcOffsetMinutes = utcOffsetMinutes,
+                utcOffsetMinutes = if (sendsTimeZone) zone.rules.getOffset(now).totalSeconds / 60 else null,
+                timeZone = if (sendsTimeZone) zone.id else null,
                 gl = locale.gl,
                 hl = locale.hl,
                 visitorData = visitorData,
@@ -109,22 +115,22 @@ data class YouTubeClient(
         val WEB =
             YouTubeClient(
                 clientName = "WEB",
-                clientVersion = "2.20260710.06.00",
+                clientVersion = "2.20261123.08.00",
                 clientId = "1",
                 userAgent = USER_AGENT_WEB,
                 originalUrl = ORIGIN_YOUTUBE,
                 platform = "DESKTOP",
-                utcOffsetMinutes = 0,
+                sendsTimeZone = true,
             )
 
         val MWEB =
             YouTubeClient(
                 clientName = "MWEB",
-                clientVersion = "2.20250122.04.00",
+                clientVersion = "2.20261123.09.00",
                 clientId = "2",
                 userAgent = USER_AGENT_MWEB,
                 platform = "MOBILE",
-                utcOffsetMinutes = 0,
+                sendsTimeZone = true,
                 useSignatureTimestamp = true,
                 useWebPoTokens = true,
                 sendUserAgentInContext = true,
@@ -165,7 +171,7 @@ data class YouTubeClient(
         val WEB_REMIX =
             YouTubeClient(
                 clientName = "WEB_REMIX",
-                clientVersion = "1.20260213.01.00",
+                clientVersion = "1.20261122.17.00",
                 clientId = "67",
                 userAgent = USER_AGENT_WEB,
                 loginSupported = true,
@@ -231,6 +237,27 @@ data class YouTubeClient(
                 loginRequired = false,
                 useSignatureTimestamp = true,
                 isEmbedded = true,
+            )
+
+        /**
+         * PlayStation's TV client, offered as a stream client choice (#2235). Its URLs carry `n` and
+         * a cipher, so it needs the player script; probed 02 Dec 2026 with every dubbed track.
+         */
+        val TVHTML5_SIMPLY =
+            YouTubeClient(
+                clientName = "TVHTML5_SIMPLY",
+                clientVersion = "1.1",
+                clientId = "75",
+                userAgent =
+                    "Mozilla/5.0 (PS4; Leanback Shell) Gecko/20100101 Firefox/65.0 " +
+                        "LeanbackShell/01.00.01.75 Sony PS4/ (PS4, , no, CH)",
+                platform = "GAME_CONSOLE",
+                osName = "PlayStation 4",
+                deviceMake = "Sony",
+                deviceModel = "PS4",
+                friendlyName = "TV Simply",
+                loginSupported = false,
+                useSignatureTimestamp = true,
             )
 
         val IOS =
@@ -378,6 +405,27 @@ data class YouTubeClient(
                 deviceMake = "Apple",
                 deviceModel = "RealityDevice17,1",
                 friendlyName = "visionOS",
+                loginSupported = false,
+                useSignatureTimestamp = false,
+                attestation = AttestationPlatform.IOSGUARD,
+            )
+
+        /**
+         * A newer visionOS build, offered as a stream client choice (#2235). Probed 02 Dec 2026: 132
+         * formats, every dubbed track, and GVS served mid-file ranges to the [VISIONOS] user agent,
+         * which is the one its `c=VISIONOS` URLs are fetched with.
+         */
+        val VISIONOS_1_06 =
+            YouTubeClient(
+                clientName = "VISIONOS",
+                clientVersion = "1.06",
+                clientId = "101",
+                userAgent = "com.google.visionosyoutube/1.06 (RealityDevice14,1; U; CPU visionOS 27_2 like Mac OS X; en_US) gzip",
+                osName = "visionOS",
+                osVersion = "27.2",
+                deviceMake = "Apple",
+                deviceModel = "RealityDevice14,1",
+                friendlyName = "visionOS 1.06",
                 loginSupported = false,
                 useSignatureTimestamp = false,
                 attestation = AttestationPlatform.IOSGUARD,

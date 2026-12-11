@@ -1,7 +1,6 @@
 package io.github.aedev.flow
 
 import android.app.Application
-import android.content.ComponentCallbacks2
 import android.content.Context
 import android.util.Log
 import androidx.compose.material3.ComposeMaterial3Flags
@@ -11,9 +10,11 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import dagger.hilt.android.HiltAndroidApp
 import io.github.aedev.flow.applock.AppLock
+import io.github.aedev.flow.data.contentfilter.MembersOnlyFilter
 import io.github.aedev.flow.data.contentfilter.aislist.AiListRepository
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.SubscriptionRepository
+import io.github.aedev.flow.data.music.MusicCache
 import io.github.aedev.flow.data.profile.ActiveProfile
 import io.github.aedev.flow.data.profile.PendingSlice
 import io.github.aedev.flow.data.profile.PostSwitchWork
@@ -22,9 +23,12 @@ import io.github.aedev.flow.data.profile.ProfileSlices
 import io.github.aedev.flow.data.profile.ProfileWebView
 import io.github.aedev.flow.data.profile.ProfileWorkReconciler
 import io.github.aedev.flow.data.recommendation.FlowNeuroEngine
-import io.github.aedev.flow.data.repository.NewPipeDownloader
+import io.github.aedev.flow.data.repository.YouTubePlaylistRepository
 import io.github.aedev.flow.data.repository.YouTubeRepository
+import io.github.aedev.flow.data.video.downloader.collection.PlaylistDownloadFollower
 import io.github.aedev.flow.discord.DiscordPresenceRuntime
+import io.github.aedev.flow.innertube.ChannelBrowseCache
+import io.github.aedev.flow.innertube.InnerTubeBodyGate
 import io.github.aedev.flow.innertube.YouTube
 import io.github.aedev.flow.network.AppProxyManager
 import io.github.aedev.flow.network.VpnStateMonitor
@@ -33,21 +37,25 @@ import io.github.aedev.flow.notification.BackgroundCheckScheduler
 import io.github.aedev.flow.notification.BreakReminderTimer
 import io.github.aedev.flow.notification.DailyLimitGuard
 import io.github.aedev.flow.notification.NotificationHelper
+import io.github.aedev.flow.platform.memory.DeviceTier
+import io.github.aedev.flow.platform.memory.HeapSampler
+import io.github.aedev.flow.player.GlobalPlayerState
 import io.github.aedev.flow.player.PlaybackShutdown
 import io.github.aedev.flow.player.SleepTimerManager
+import io.github.aedev.flow.player.stream.StreamClientChoice
 import io.github.aedev.flow.sync2.service.LinkedCatchUp
 import io.github.aedev.flow.sync2.service.LinkedForeground
 import io.github.aedev.flow.sync2.service.LinkedProfiles
 import io.github.aedev.flow.sync2.service.LinkedSync
+import io.github.aedev.flow.sync2.service.syncAtStart
 import io.github.aedev.flow.ui.screens.home.HomeFeedLanguageReset
+import io.github.aedev.flow.utils.ActivityCreationBreadcrumbs
 import io.github.aedev.flow.utils.AppLanguageManager
 import io.github.aedev.flow.utils.FlowCrashHandler
+import io.github.aedev.flow.utils.NetworkState
 import io.github.aedev.flow.utils.PerformanceDispatcher
 import io.github.aedev.flow.utils.cipher.PipePipeNsigDecoder
 import io.github.aedev.flow.utils.contentYouTubeLocale
-import io.github.aedev.flow.utils.newPipeContentCountry
-import io.github.aedev.flow.utils.newPipeLocalization
-import io.github.aedev.flow.utils.potoken.NewPipePoTokenProvider
 import io.github.aedev.flow.utils.potoken.VisitorIdentityStore
 import io.github.aedev.flow.utils.potoken.WebPoTokenSession
 import kotlinx.coroutines.CoroutineScope
@@ -65,11 +73,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
-import org.conscrypt.Conscrypt
-import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.localization.ContentCountry
-import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor
-import java.security.Security
 import java.util.Locale
 import javax.inject.Inject
 
@@ -82,6 +85,9 @@ class FlowApplication :
 
     @Inject
     lateinit var okHttpClient: OkHttpClient
+
+    @Inject
+    lateinit var playlistRepository: YouTubePlaylistRepository
 
     @Inject
     lateinit var vpnStateMonitor: VpnStateMonitor
@@ -122,6 +128,24 @@ class FlowApplication :
     @Inject
     lateinit var aiList: AiListRepository
 
+    @Inject
+    lateinit var membersOnlyFilter: MembersOnlyFilter
+
+    @Inject
+    lateinit var playlistDownloadFollower: PlaylistDownloadFollower
+
+    @Inject
+    lateinit var heapSampler: HeapSampler
+
+    @Inject
+    lateinit var deviceTier: DeviceTier
+
+    @Inject
+    lateinit var youTubeRepository: dagger.Lazy<YouTubeRepository>
+
+    @Inject
+    lateinit var subscriptionRepository: dagger.Lazy<SubscriptionRepository>
+
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader
 
     companion object {
@@ -147,7 +171,11 @@ class FlowApplication :
         breakReminderTimer.install()
         dailyLimitGuard.install()
         appLock.install()
-        YouTube.cacheDirectory = cacheDir.resolve("innertube_http_cache")
+        playlistDownloadFollower.install()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            // Left by the InnerTube HTTP cache of older builds; nothing writes to it any more.
+            cacheDir.resolve("innertube_http_cache").deleteRecursively()
+        }
 
         io.github.aedev.flow.player.EnhancedMusicPlayerManager
             .initialize(this)
@@ -156,29 +184,12 @@ class FlowApplication :
 
         val playerPreferences = PlayerPreferences(this)
 
-        // Injects modern TLS/SSL certificates so OkHttp and Ktor don't crash
-        if (android.os.Build.VERSION.SDK_INT <= android.os.Build.VERSION_CODES.N_MR1) {
-            Security.insertProviderAt(Conscrypt.newProvider(), 1)
-        }
-
         // Install crash handler for real-time monitoring
         FlowCrashHandler.install(this)
-
-        try {
-            // Seeded from the device locale so the very first extraction is already localized; the
-            // stored app-language/region preference takes over as soon as it loads below.
-            val localization = newPipeLocalization(Locale.getDefault().toLanguageTag())
-            NewPipe.init(
-                NewPipeDownloader.getInstance(this),
-                localization,
-                newPipeContentCountry(Locale.getDefault().country),
-            )
-            YoutubeStreamExtractor.setPoTokenProvider(NewPipePoTokenProvider)
-            Log.d(TAG, "NewPipe initialized with ${localization.localizationCode}")
-        } catch (e: Exception) {
-            // Log error but don't crash the app
-            Log.e(TAG, "Failed to initialize NewPipe", e)
-        }
+        registerActivityLifecycleCallbacks(ActivityCreationBreadcrumbs())
+        heapSampler.install()
+        YouTube.limitResponsesInFlight(InnerTubeBodyGate.permitsFor(deviceTier.isSmallHeap))
+        if (deviceTier.isSmallHeap) YouTube.limitChannelBrowseChars(ChannelBrowseCache.SMALL_HEAP_MAX_CHARS)
 
         try {
             io.github.aedev.flow.utils.cipher.CipherDeobfuscator
@@ -209,18 +220,21 @@ class FlowApplication :
         }
         LinkedCatchUp.start(CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
             PendingSlice.await()
-            if (linkedProfiles.get().catchingUp()) linkedSync.get().syncNow()
+            if (syncAtStart(linkedProfiles.get().catchingUp(), linkedSync.get().lastRunUnfinished())) linkedSync.get().syncNow()
         }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            FlowNeuroEngine.getInstance(this@FlowApplication).aiListMatcher = aiList::currentMatcher
+            FlowNeuroEngine.getInstance(this@FlowApplication).apply {
+                aiListMatcher = aiList::currentMatcher
+                hidesMembersOnly = membersOnlyFilter::current
+            }
             launch { profileWorkReconciler.reconcile() }
             launch { AutoBackupWorker.keepScheduled(this@FlowApplication) }
             launch { postSwitchWork.runIfSwitched() }
-            BackgroundCheckScheduler.follow(this@FlowApplication, playerPreferences)
+            BackgroundCheckScheduler.follow(this@FlowApplication, playerPreferences, subscriptionRepository.get().getAllSubscriptions())
         }
         SleepTimerManager.attachExitCallback { PlaybackShutdown.closeApp(this) }
 
-        val warmups = StartupWarmups(this)
+        val warmups = StartupWarmups(this) { repairSubscriptionAvatars(playerPreferences) }
         warmups.startWithFirstActivity()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             playerPreferences.proxyConfig
@@ -235,6 +249,13 @@ class FlowApplication :
                     applyProxyConfig(proxyConfig, vpnActive)
                     warmups.onProxyApplied()
                 }
+        }
+
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            playerPreferences.meteredWifiAsMobile.distinctUntilChanged().collect(NetworkState::setMeteredWifiIsMobile)
+        }
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            playerPreferences.streamClient.distinctUntilChanged().collect(StreamClientChoice::set)
         }
 
         YouTube.onVisitorDataChanged = visitorIdentityStore::save
@@ -266,54 +287,28 @@ class FlowApplication :
                 contentYouTubeLocale(appLanguage, contentLanguage, region, AppLanguageManager.deviceLocale(this@FlowApplication))
             }.distinctUntilChanged().collectLatest { newLocale ->
                 YouTube.locale = newLocale
-                NewPipe.setupLocalization(
-                    newPipeLocalization(newLocale.hl),
-                    ContentCountry(newLocale.gl),
-                )
                 Log.d(TAG, "Dynamic YouTube Locale updated: gl=${newLocale.gl}, hl=${newLocale.hl}")
                 homeFeedLanguageReset.onContentLanguage(newLocale.hl)
             }
         }
+    }
 
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            var lastRegion: String? = null
-            playerPreferences.trendingRegion.collectLatest { region ->
-                if (lastRegion != null && lastRegion != region) {
-                    Log.d(TAG, "Trending region changed from $lastRegion to $region. Invalidate visitor data.")
-                    YouTube.visitorData = null
-
-                    YouTube
-                        .visitorData()
-                        .onSuccess { data ->
-                            if (!data.isNullOrEmpty()) {
-                                YouTube.visitorData = data
-                                Log.d(TAG, "Fresh visitorData fetched for region: $region")
-                            }
-                        }.onFailure { e ->
-                            Log.w(TAG, "Failed to fetch fresh visitorData: ${e.message}")
-                        }
+    /** One channel page per subscription whose stored avatar cannot be shown. */
+    private suspend fun repairSubscriptionAvatars(playerPreferences: PlayerPreferences) {
+        try {
+            val youtubeRepository = YouTubeRepository.getInstance(playerPreferences)
+            val repaired =
+                subscriptionRepository.get().repairVideoThumbnailSubscriptions { channelId ->
+                    // Startup's own fetches hold the InnerTube connections for a while; nothing waits on this.
+                    withTimeoutOrNull(20_000L) {
+                        youtubeRepository.fetchChannelAvatarById(channelId)
+                    }.orEmpty()
                 }
-                lastRegion = region
+            if (repaired > 0) {
+                Log.i(TAG, "Repaired $repaired subscription thumbnails")
             }
-        }
-
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                val repository = SubscriptionRepository.getInstance(this@FlowApplication)
-                val youtubeRepository = YouTubeRepository.getInstance(playerPreferences)
-                val repaired =
-                    repository.repairVideoThumbnailSubscriptions { channelId ->
-                        // Startup's own fetches hold the InnerTube connections for a while; nothing waits on this.
-                        withTimeoutOrNull(20_000L) {
-                            youtubeRepository.fetchChannelAvatarById(channelId)
-                        }.orEmpty()
-                    }
-                if (repaired > 0) {
-                    Log.i(TAG, "Repaired $repaired subscription thumbnails")
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Subscription thumbnail repair failed: ${e.message}")
-            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Subscription thumbnail repair failed: ${e.message}")
         }
     }
 
@@ -339,23 +334,31 @@ class FlowApplication :
         releaseVolatileMemory()
     }
 
-    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         FlowCrashHandler.recordPhase("memory", "FlowApplication.onTrimMemory level=$level")
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+        if (AppMemoryTrim.releasesRefetchableCaches(level)) {
+            releaseRefetchableCaches()
+        }
+        if (AppMemoryTrim.releasesVolatileMemory(level)) {
             releaseVolatileMemory()
         }
+        if (AppMemoryTrim.releasesChannelPages(level)) YouTube.trimMemory()
+    }
+
+    private fun releaseRefetchableCaches() {
+        if (::youTubeRepository.isInitialized) {
+            youTubeRepository.get().trimWatchCache(keepVideoId = GlobalPlayerState.currentVideo.value?.id)
+        }
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { MusicCache.clearAll() }
     }
 
     private fun releaseVolatileMemory() {
-        if (::imageLoader.isInitialized) {
-            imageLoader.memoryCache?.clear()
-        }
-        if (::okHttpClient.isInitialized) {
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                okHttpClient.connectionPool.evictAll()
-            }
+        if (::playlistRepository.isInitialized) playlistRepository.trimMemory()
+        if (::youTubeRepository.isInitialized) {
+            val repository = youTubeRepository.get()
+            repository.trimWatchCache(keepVideoId = GlobalPlayerState.currentVideo.value?.id)
+            repository.trimMetadataCaches()
         }
     }
 }

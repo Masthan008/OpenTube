@@ -2,10 +2,13 @@ package io.github.aedev.flow.ui.screens.channel
 
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
+import io.github.aedev.flow.data.contentfilter.MembersOnlyFilter
 import io.github.aedev.flow.data.contentfilter.aislist.AiListMatcher
 import io.github.aedev.flow.data.contentfilter.aislist.AiListRepository
+import io.github.aedev.flow.data.engagement.HiddenContentStore
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.SubscriptionRepository
+import io.github.aedev.flow.data.local.WatchState
 import io.github.aedev.flow.data.notes.NotesRepository
 import io.github.aedev.flow.innertube.pages.channel.ChannelTabKind
 import io.mockk.coEvery
@@ -13,6 +16,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +55,9 @@ class ChannelViewModelTest {
                 notesRepository = notesRepository,
                 playerPreferences = playerPreferences,
                 aiList = aiList,
+                hiddenContent = HiddenContentStore(CoroutineScope(Dispatchers.Unconfined)),
+                watchProgress = mockk(relaxed = true),
+                membersOnly = MembersOnlyFilter(flowOf(false), CoroutineScope(Dispatchers.Unconfined)),
             )
     }
 
@@ -104,5 +111,14 @@ class ChannelViewModelTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             coVerify(exactly = 0) { subscriptionRepository.updateNotificationState(any(), any()) }
+        }
+
+    @Test
+    fun `choosing a watched filter applies it and remembers it`() =
+        runTest {
+            viewModel.setWatchState(WatchState.UNWATCHED)
+
+            assertThat(viewModel.watchState.value).isEqualTo(WatchState.UNWATCHED)
+            coVerify(timeout = 5_000) { playerPreferences.setChannelWatchFilter(WatchState.UNWATCHED) }
         }
 }

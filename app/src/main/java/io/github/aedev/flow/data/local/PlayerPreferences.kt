@@ -8,10 +8,17 @@ import androidx.datastore.preferences.core.*
 import io.github.aedev.flow.applock.AppLockSettings
 import io.github.aedev.flow.applock.DEFAULT_APP_LOCK_DELAY_MINUTES
 import io.github.aedev.flow.data.model.SponsorBlockCategories
+import io.github.aedev.flow.data.music.artwork.ArtworkLoopQuality
+import io.github.aedev.flow.data.music.artwork.ArtworkSource
+import io.github.aedev.flow.data.music.artwork.resolveArtworkLoopQuality
+import io.github.aedev.flow.data.music.artwork.resolveArtworkSource
 import io.github.aedev.flow.data.playlist.PlaylistListOrder
 import io.github.aedev.flow.data.profile.StoreScope
 import io.github.aedev.flow.data.translation.TranslationServerType
 import io.github.aedev.flow.data.translation.TranslationSettings
+import io.github.aedev.flow.data.video.DownloadBatchQuality
+import io.github.aedev.flow.data.video.PendingChannelDownload
+import io.github.aedev.flow.data.video.PendingChannelDownloads
 import io.github.aedev.flow.data.video.downloader.work.RetagResult
 import io.github.aedev.flow.data.video.storage.DownloadLocation
 import io.github.aedev.flow.network.AppProxyConfig
@@ -47,6 +54,7 @@ internal fun resolveMigratedHideWatchedPreference(
 internal val Context.playerPreferencesDataStore: DataStore<Preferences> by safePreferencesDataStore(
     name = "player_preferences",
     scope = StoreScope.PROFILE_SETTINGS,
+    produceMigrations = { listOf(PlayerPreferences.watchActionDefaultsMigration()) },
 )
 
 const val DEEP_FLOW_NEVER_EXPIRES_HOURS = 0
@@ -59,6 +67,7 @@ const val DEFAULT_FULLSCREEN_SEEKBAR_PADDING_DP = 48
 const val MAX_FULLSCREEN_SEEKBAR_PADDING_DP = 120
 const val DEFAULT_CONCURRENT_DOWNLOADS = 3
 const val MAX_CONCURRENT_DOWNLOADS = 5
+const val MAX_DOWNLOAD_THREADS = 8
 
 /** On until turned off, matching NewPipe's default and the Background button (#1298). */
 const val DEFAULT_BACKGROUND_PLAY_ENABLED = true
@@ -66,7 +75,7 @@ const val DEFAULT_BACKGROUND_PLAY_ENABLED = true
 /** On until turned off: a swipe from recents has kept playback going since #1321. */
 const val DEFAULT_KEEP_PLAYING_AFTER_SWIPE = true
 
-val DEFAULT_NAV_TAB_ORDER = listOf(0, 1, 2, 3, 4, 5, 6, 7)
+val DEFAULT_NAV_TAB_ORDER = listOf(0, 1, 2, 3, 4, 5, 6, 7, 8)
 
 private const val MAX_UNPLAYABLE_VIDEO_IDS = 1_000
 
@@ -83,6 +92,8 @@ private val BackupExcludedKeys =
         "app_lock_enabled",
         "app_lock_delay_minutes",
         "app_lock_hide_in_recents",
+        WatchActionDefaultsMigration.UPGRADED.name,
+        "recent_share_targets",
     )
 
 private val ReminderJson = Json { ignoreUnknownKeys = true }
@@ -103,12 +114,14 @@ class PlayerPreferences(
         val START_VIDEOS_PAUSED = booleanPreferencesKey("start_videos_paused")
         val OPEN_VIDEOS_FULLSCREEN = booleanPreferencesKey("open_videos_fullscreen")
         val MUSIC_ENDLESS_RADIO_ENABLED = booleanPreferencesKey("music_endless_radio_enabled")
+        val MUSIC_RADIO_SIMILAR_MIX = booleanPreferencesKey("music_radio_similar_mix")
         val AUTOPLAY_COUNTDOWN_SECONDS = intPreferencesKey("autoplay_countdown_seconds")
         val VIDEO_LOOP_ENABLED = booleanPreferencesKey("video_loop_enabled")
         val VIDEO_AMBIENT_MODE_ENABLED = booleanPreferencesKey("video_ambient_mode_enabled")
         val VIDEO_AMBIENT_GLOW_ENABLED = booleanPreferencesKey("video_ambient_glow_enabled")
         val VIDEO_AMBIENT_IMMERSIVE_ENABLED = booleanPreferencesKey("video_ambient_immersive_enabled")
         val VIDEO_AMBIENT_GLOW_BATTERY_SAVER = booleanPreferencesKey("video_ambient_glow_battery_saver")
+        val VIDEO_AMBIENT_RESPONSIVE = booleanPreferencesKey("video_ambient_responsive")
         val VIDEO_AMBIENT_IMMERSIVE_SCROLL_DIM = booleanPreferencesKey("video_ambient_immersive_scroll_dim")
         val PREFERRED_SUBTITLE_LANGUAGE = stringPreferencesKey("preferred_subtitle_language")
         val TRANSCRIPT_LANGUAGE = stringPreferencesKey("transcript_language")
@@ -131,6 +144,7 @@ class PlayerPreferences(
         val AUTO_PIP_ENABLED = booleanPreferencesKey("auto_pip_enabled")
         val MANUAL_PIP_BUTTON_ENABLED = booleanPreferencesKey("manual_pip_button_enabled")
         val VIDEO_VOLUME_NORMALIZATION = booleanPreferencesKey("video_volume_normalization")
+        val VIDEO_STABLE_VOLUME = booleanPreferencesKey("video_stable_volume")
 
         // Audio track preference
         val PREFERRED_AUDIO_LANGUAGE = stringPreferencesKey("preferred_audio_language")
@@ -155,6 +169,7 @@ class PlayerPreferences(
         val MINI_BAR_BACKGROUND = stringPreferencesKey("mini_bar_background")
         val MINI_COVER_RING = booleanPreferencesKey("mini_cover_ring")
         val MINI_BAR_BUTTONS = stringPreferencesKey("mini_bar_buttons")
+        val MUSIC_PLAYER_BUTTONS = stringPreferencesKey("music_player_buttons")
         val MINI_COVER_TAP = stringPreferencesKey("mini_cover_tap")
         val MINI_LONG_PRESS = stringPreferencesKey("mini_long_press")
         val MUSIC_SPLIT_TRANSPORT = booleanPreferencesKey("music_split_transport")
@@ -165,6 +180,7 @@ class PlayerPreferences(
         val PAID_PROMOTION_LABEL = booleanPreferencesKey("paid_promotion_label")
         val SHORTS_CONTENT_ENABLED = booleanPreferencesKey("shorts_content_enabled")
         val CHANNEL_SHORTS_TAB_WHEN_HIDDEN = booleanPreferencesKey("channel_shorts_tab_when_hidden")
+        val SEARCH_SHORTS_WHEN_HIDDEN = booleanPreferencesKey("search_shorts_when_hidden")
         val NOTES_ENABLED = booleanPreferencesKey("notes_enabled")
         val CHANNEL_NOTES_ENABLED = booleanPreferencesKey("channel_notes_enabled")
         val VIDEO_NOTES_ENABLED = booleanPreferencesKey("video_notes_enabled")
@@ -185,6 +201,8 @@ class PlayerPreferences(
         val HOME_NAVIGATION_ENABLED = booleanPreferencesKey("home_navigation_enabled")
         val SHORTS_NAVIGATION_ENABLED = booleanPreferencesKey("shorts_navigation_enabled")
         val BOTTOM_NAV_HIDE_ON_SCROLL = booleanPreferencesKey("bottom_nav_hide_on_scroll")
+        val TOP_BAR_HIDE_ON_SCROLL = booleanPreferencesKey("top_bar_hide_on_scroll")
+        val VIDEO_CARD_STYLE = stringPreferencesKey("video_card_style")
         val BOTTOM_NAV_LABELS = stringPreferencesKey("bottom_nav_labels")
         val BOTTOM_NAV_STYLE = stringPreferencesKey("bottom_nav_style")
         val BOTTOM_NAV_SCRUB = booleanPreferencesKey("bottom_nav_scrub")
@@ -199,11 +217,16 @@ class PlayerPreferences(
         val ORIGIN_ISLAND_ENABLED = booleanPreferencesKey("origin_island_enabled")
         val PAGE_TRANSITION_STYLE = stringPreferencesKey("page_transition_style")
         val SEARCH_SHOWS_NAV_BAR = booleanPreferencesKey("search_shows_nav_bar")
+        val SUBS_SEARCH_OPENS_GLOBAL = booleanPreferencesKey("subs_search_opens_global")
+        val HIDE_TOP_SEARCH_WITH_TAB = booleanPreferencesKey("hide_top_search_with_tab")
+        val CHANNEL_OPENS_ON_VIDEOS = booleanPreferencesKey("channel_opens_on_videos")
+        val CHANNEL_WATCH_FILTER = stringPreferencesKey("channel_watch_filter")
         val INNER_PAGES_SHOW_NAV_BAR = booleanPreferencesKey("inner_pages_show_nav_bar")
         val MUSIC_NAVIGATION_ENABLED = booleanPreferencesKey("music_navigation_enabled")
         val SEARCH_NAV_TAB_ENABLED = booleanPreferencesKey("search_nav_tab_enabled")
         val CATEGORIES_NAV_TAB_ENABLED = booleanPreferencesKey("categories_nav_tab_enabled")
         val DOWNLOADS_NAV_TAB_ENABLED = booleanPreferencesKey("downloads_nav_tab_enabled")
+        val LOCAL_MEDIA_NAV_TAB_ENABLED = booleanPreferencesKey("local_media_nav_tab_enabled")
         val PREFERRED_LYRICS_PROVIDER = stringPreferencesKey("preferred_lyrics_provider")
         val LYRICS_PROVIDER_ORDER = stringPreferencesKey("lyrics_provider_order")
         val LYRICS_TEXT_ALIGN = stringPreferencesKey("lyrics_text_align")
@@ -212,6 +235,13 @@ class PlayerPreferences(
         val LYRICS_ON_LOCK_SCREEN = booleanPreferencesKey("lyrics_on_lock_screen")
         val LYRICS_IN_MINI_PLAYER = booleanPreferencesKey("lyrics_in_mini_player")
         val IMMERSIVE_LYRICS_ON_COVER = booleanPreferencesKey("immersive_lyrics_on_cover")
+        val IMMERSIVE_ARTWORK_LOOK = stringPreferencesKey("immersive_artwork_look")
+        val MUSIC_LYRICS_BACKDROP = stringPreferencesKey("music_lyrics_backdrop")
+        val IMMERSIVE_FULL_ARTWORK = booleanPreferencesKey("immersive_full_artwork")
+        val MUSIC_PLAYER_LYRIC_LINE = booleanPreferencesKey("music_player_lyric_line")
+        val MUSIC_PLAYER_HIDE_TITLE = booleanPreferencesKey("music_player_hide_title")
+        val MUSIC_COVER_TAP = stringPreferencesKey("music_cover_tap")
+        val MUSIC_BUTTON_STYLE = stringPreferencesKey("music_button_style")
         val LYRICS_ON_DEMAND = booleanPreferencesKey("lyrics_on_demand")
         val LYRICS_ON_LOCK_SCREEN_DELAY_MS = intPreferencesKey("lyrics_on_lock_screen_delay_ms")
         val LYRICS_SPONSORBLOCK_TIMING = booleanPreferencesKey("lyrics_sponsorblock_timing")
@@ -236,10 +266,13 @@ class PlayerPreferences(
         val LYRICS_PROVIDER_ENABLED_AMLL = booleanPreferencesKey("lyrics_provider_enabled_amll")
         val CONTINUE_WATCHING_ENABLED = booleanPreferencesKey("continue_watching_enabled")
         val SHOW_RELATED_VIDEOS = booleanPreferencesKey("show_related_videos")
+        val SHOW_RELATED_COLLECTIONS = booleanPreferencesKey("show_related_collections")
         val HOME_VIEW_MODE = stringPreferencesKey("home_view_mode")
         val HOME_FEED_COLUMNS = stringPreferencesKey("home_feed_columns")
         val HOME_FEED_ENABLED = booleanPreferencesKey("home_feed_enabled")
         val REFRESH_HOME_ON_RESELECT = booleanPreferencesKey("refresh_home_on_reselect")
+        val SEARCH_AUTO_KEYBOARD = booleanPreferencesKey("search_auto_keyboard")
+        val FEED_AUTOPLAY = stringPreferencesKey("feed_autoplay")
         val HOME_CHIPS_ENABLED = booleanPreferencesKey("home_chips_enabled")
         val HOME_NEW_VIDEOS_BUTTON_ENABLED = booleanPreferencesKey("home_new_videos_button_enabled")
         val RELATED_CARD_STYLE = stringPreferencesKey("related_card_style")
@@ -274,6 +307,7 @@ class PlayerPreferences(
         val SB_SUBMIT_ENABLED = booleanPreferencesKey("sb_submit_enabled")
         val SB_USER_ID = stringPreferencesKey("sb_user_id")
         val SB_SKIP_NOTICE_ENABLED = booleanPreferencesKey("sb_skip_notice_enabled")
+        val SB_START_OFF = booleanPreferencesKey("sb_start_off")
         val SB_SKIP_BUTTON_STYLE = stringPreferencesKey("sb_skip_button_style")
 
         // DeArrow
@@ -324,7 +358,10 @@ class PlayerPreferences(
         val SUBS_CHANNEL_SEEN_AT = stringPreferencesKey("subs_channel_seen_at")
         val SUBS_NEW_VIDEOS_SINCE = longPreferencesKey("subs_new_videos_since")
         val SUBS_REFRESH_ON_STARTUP = booleanPreferencesKey("subs_refresh_on_startup")
+        val SUBS_REFRESH_WHEN_OPENED = booleanPreferencesKey("subs_refresh_when_opened")
         val SUBS_LAST_REFRESH_TIME = longPreferencesKey("subs_last_refresh_time")
+        val INBOX_FEED_SINCE = longPreferencesKey("inbox_feed_since")
+        val INBOX_SOURCE = stringPreferencesKey("inbox_source")
         val SUBS_LAST_REFRESHED_COUNT = intPreferencesKey("subs_last_refreshed_count")
         val SUBS_SHOW_CHECKED_VIDEO_COUNT = booleanPreferencesKey("subs_show_checked_video_count")
         val SHOW_CHANNEL_GROUP_BADGES = booleanPreferencesKey("show_channel_group_badges")
@@ -338,6 +375,8 @@ class PlayerPreferences(
         val MUSIC_AT_NORMAL_SPEED = booleanPreferencesKey("music_at_normal_speed")
         val MUSIC_VIDEO_SWITCH = booleanPreferencesKey("music_video_switch")
         val ANIMATED_ARTWORK = booleanPreferencesKey("animated_artwork")
+        val ANIMATED_ARTWORK_SOURCE = stringPreferencesKey("animated_artwork_source")
+        val ANIMATED_ARTWORK_CANVAS_FIRST = booleanPreferencesKey("animated_artwork_canvas_first")
         val MUSIC_REPEAT_MODE = intPreferencesKey("music_repeat_mode")
         val MUSIC_RESUME_LONG_TRACKS = booleanPreferencesKey("music_resume_long_tracks")
         val MUSIC_CROSSFADE_SECONDS = intPreferencesKey("music_crossfade_seconds")
@@ -347,6 +386,10 @@ class PlayerPreferences(
         val MUSIC_CROSSFADE_CURVE = stringPreferencesKey("music_crossfade_curve")
         val MUSIC_CROSSFADE_AUTO_ADVANCE = booleanPreferencesKey("music_crossfade_auto_advance")
         val MUSIC_CROSSFADE_MANUAL_SKIP = booleanPreferencesKey("music_crossfade_manual_skip")
+        val FADE_PAUSE_RESUME = booleanPreferencesKey("fade_pause_resume")
+        val FADE_PAUSE_RESUME_MS = intPreferencesKey("fade_pause_resume_ms")
+        val MUSIC_TRACK_GAP_MS = intPreferencesKey("music_track_gap_ms")
+        val MUSIC_TRACK_GAP_KEEP_ALBUMS = booleanPreferencesKey("music_track_gap_keep_albums")
         val RECAP_SOURCE = stringPreferencesKey("recap_source")
         val HIDDEN_MUSIC_HOME_SHELVES = stringSetPreferencesKey("hidden_music_home_shelves")
         val HIDDEN_LIBRARY_SECTIONS = stringSetPreferencesKey("hidden_library_sections")
@@ -391,11 +434,18 @@ class PlayerPreferences(
 
         // Video title display — max lines in the player info section (0 = no limit)
         val VIDEO_TITLE_MAX_LINES = intPreferencesKey("video_title_max_lines")
+        val VIDEO_HASHTAGS_ABOVE_TITLE = booleanPreferencesKey("video_hashtags_above_title")
+        val WATCH_ACTION_ORDER = stringPreferencesKey("watch_action_order")
+        val HIDDEN_WATCH_ACTIONS = stringSetPreferencesKey("hidden_watch_actions")
+        val COMBINE_SHARE_ACTIONS = booleanPreferencesKey("combine_share_actions")
+        val WATCH_ACTIONS_ICON_ONLY = booleanPreferencesKey("watch_actions_icon_only")
 
         // Screen-level view mode toggles
         val SEARCH_IS_GRID_MODE = booleanPreferencesKey("search_is_grid_mode")
         val CHANNEL_IS_GRID_VIEW = booleanPreferencesKey("channel_is_grid_view")
         val CATEGORIES_IS_LIST_VIEW = booleanPreferencesKey("categories_is_list_view")
+        val EXPLORE_START_CATEGORY = stringPreferencesKey("explore_start_category")
+        val EXPLORE_LAST_CATEGORY = stringPreferencesKey("explore_last_category")
 
         // Video card inline like/dislike action buttons
         val VIDEO_CARD_ACTIONS_ENABLED = booleanPreferencesKey("video_card_actions_enabled")
@@ -420,11 +470,14 @@ class PlayerPreferences(
         val SUBSCRIPTION_SHOW_LIVE = booleanPreferencesKey("subscription_show_live")
         val SUBSCRIPTION_SHOW_UPCOMING = booleanPreferencesKey("subscription_show_upcoming")
         val SUBSCRIPTION_SHORTS_EXCLUDED_CHANNELS = stringSetPreferencesKey("subscription_shorts_excluded_channels")
+        val AUTO_DOWNLOAD_CHANNELS = stringSetPreferencesKey("auto_download_channels")
+        val CHANNEL_AUTO_DOWNLOAD_PENDING = stringSetPreferencesKey("channel_auto_download_pending")
         val UPCOMING_VIDEO_REMINDER_IDS = stringSetPreferencesKey("upcoming_video_reminder_ids")
         val UPCOMING_VIDEO_REMINDERS = stringPreferencesKey("upcoming_video_reminders")
 
         // Newest-first, newline-delimited so the list can be trimmed to a bounded size.
         val HIDE_UNPLAYABLE_SUBSCRIPTIONS = booleanPreferencesKey("hide_unplayable_subscriptions")
+        val HIDE_MEMBERS_ONLY = booleanPreferencesKey("hide_members_only")
 
         // Deep Flow (Incognito / No-Engine) mode
         val DEEP_FLOW_ACTIVE = booleanPreferencesKey("deep_flow_active")
@@ -462,11 +515,17 @@ class PlayerPreferences(
         private fun <T> device(key: Preferences.Key<T>): Preferences.Key<T> = key.also { names += it.name }
 
         val DEFAULT_QUALITY_WIFI = device(stringPreferencesKey("default_quality_wifi"))
+        val RECENT_SHARE_TARGETS = device(stringPreferencesKey("recent_share_targets"))
         val LINKED_AUTO_SYNC = device(booleanPreferencesKey("linked_auto_sync"))
         val LINKED_LEFT_OUT = device(stringSetPreferencesKey("linked_left_out"))
         val LINKED_TAKEN_BACK = device(stringSetPreferencesKey("linked_taken_back"))
         val DEFAULT_QUALITY_CELLULAR = device(stringPreferencesKey("default_quality_cellular"))
+        val LIMIT_FRAME_RATE_30 = device(booleanPreferencesKey("limit_frame_rate_30"))
+        val METERED_WIFI_AS_MOBILE = device(booleanPreferencesKey("metered_wifi_as_mobile"))
+        val REMEMBER_VIDEO_QUALITY = device(booleanPreferencesKey("remember_video_quality"))
+        val LOWER_QUALITY_WHEN_SMALL = device(booleanPreferencesKey("lower_quality_when_small"))
         val DEFAULT_VIDEO_CODEC = device(stringPreferencesKey("default_video_codec"))
+        val STREAM_CLIENT = device(stringPreferencesKey("stream_client"))
         val FALLBACK_VIDEO_CODEC = device(stringPreferencesKey("fallback_video_codec"))
         val TILT_FULLSCREEN_ROTATION_LOCKED = device(booleanPreferencesKey("tilt_fullscreen_rotation_locked"))
         val SPHERICAL_MOTION_ENABLED = device(booleanPreferencesKey("spherical_motion_enabled"))
@@ -488,6 +547,7 @@ class PlayerPreferences(
         val BUFFER_PROFILE = device(stringPreferencesKey("buffer_profile"))
         val DISK_READ_AHEAD_MINUTES = device(intPreferencesKey("disk_read_ahead_minutes"))
         val DISK_READ_AHEAD_UNMETERED_ONLY = device(booleanPreferencesKey("disk_read_ahead_unmetered_only"))
+        val BANDWIDTH_SEEDS = device(stringPreferencesKey("bandwidth_seeds"))
 
         // Download settings
         val DOWNLOAD_THREADS = device(intPreferencesKey("download_threads"))
@@ -512,6 +572,7 @@ class PlayerPreferences(
         val LAST_DOWNLOAD_CODEC = device(stringPreferencesKey("last_download_codec"))
         val LAST_DOWNLOAD_AUDIO_LABEL = device(stringPreferencesKey("last_download_audio_label"))
         val LAST_DOWNLOAD_SUBTITLE_LANGUAGE = device(stringPreferencesKey("last_download_subtitle_language"))
+        val LAST_BATCH_DOWNLOAD_QUALITY = device(stringPreferencesKey("last_batch_download_quality"))
         val DOWNLOAD_SUBTITLE_FILE = device(booleanPreferencesKey("download_subtitle_file"))
         val AUTO_DOWNLOAD_OPENED_VIDEOS = device(stringPreferencesKey("auto_download_opened_videos"))
         val PROXY_ENABLED = device(booleanPreferencesKey("proxy_enabled"))
@@ -545,13 +606,16 @@ class PlayerPreferences(
         val CHAPTER_SKIP_GESTURE_ENABLED = device(booleanPreferencesKey("chapter_skip_gesture_enabled"))
         val DOUBLE_TAP_SEEK_SECONDS = device(intPreferencesKey("double_tap_seek_seconds"))
         val DOUBLE_TAP_SEEK_ZONE = device(stringPreferencesKey("double_tap_seek_zone"))
+        val SEEK_INDICATOR_STYLE = device(stringPreferencesKey("seek_indicator_style"))
 
         // Notification preferences
         val NOTIF_DOWNLOADS_ENABLED = device(booleanPreferencesKey("notif_downloads_enabled"))
         val NOTIF_UPDATES_ENABLED = device(booleanPreferencesKey("notif_updates_enabled"))
+        val UPDATE_PAGE_ON_LAUNCH = device(booleanPreferencesKey("update_page_on_launch"))
 
         // Overlay Controls preferences
         val OVERLAY_CAST_ENABLED = device(booleanPreferencesKey("overlay_cast_enabled"))
+        val OVERLAY_AUDIO_ONLY_ENABLED = device(booleanPreferencesKey("overlay_audio_only_enabled"))
         val OVERLAY_CC_ENABLED = device(booleanPreferencesKey("overlay_cc_enabled"))
         val OVERLAY_PIP_ENABLED = device(booleanPreferencesKey("overlay_pip_enabled"))
         val OVERLAY_AUTOPLAY_ENABLED = device(booleanPreferencesKey("overlay_autoplay_enabled"))
@@ -593,18 +657,30 @@ class PlayerPreferences(
         val PAUSE_MUSIC_WHEN_MUTED = device(booleanPreferencesKey("pause_music_when_muted"))
         val PAUSE_VIDEO_WHEN_MUTED = device(booleanPreferencesKey("pause_video_when_muted"))
         val MUSIC_SIDE_SWIPES = device(booleanPreferencesKey("music_side_swipes"))
+        val MUSIC_SPEED_SWIPE = device(booleanPreferencesKey("music_speed_swipe"))
+        val MUSIC_VOLUME_SWIPE = device(booleanPreferencesKey("music_volume_swipe"))
         val LOCK_SCREEN_PLAYER = device(booleanPreferencesKey("lock_screen_player"))
         val APP_LOCK_ENABLED = device(booleanPreferencesKey("app_lock_enabled"))
         val APP_LOCK_DELAY_MINUTES = device(intPreferencesKey("app_lock_delay_minutes"))
         val APP_LOCK_HIDE_IN_RECENTS = device(booleanPreferencesKey("app_lock_hide_in_recents"))
         val ANIMATED_ARTWORK_WIFI_ONLY = device(booleanPreferencesKey("animated_artwork_wifi_only"))
+        val ANIMATED_ARTWORK_QUALITY = device(stringPreferencesKey("animated_artwork_quality"))
+        val SHORTS_CAPTIONS = device(stringPreferencesKey("shorts_captions"))
         val COMMENT_GIFS_WIFI_ONLY = device(booleanPreferencesKey("comment_gifs_wifi_only"))
         val AUTO_DOWNLOAD_LIKED_MUSIC = device(booleanPreferencesKey("auto_download_liked_music"))
+        val AUTO_DOWNLOAD_PLAYLIST_ADDITIONS = device(booleanPreferencesKey("auto_download_playlist_additions"))
+        val CHANNEL_AUTO_DOWNLOAD_ENABLED = device(booleanPreferencesKey("channel_auto_download_enabled"))
+        val CHANNEL_AUTO_DOWNLOAD_QUALITY = device(stringPreferencesKey("channel_auto_download_quality"))
+        val CHANNEL_AUTO_DOWNLOAD_SHORTS = device(booleanPreferencesKey("channel_auto_download_shorts"))
+        val CHANNEL_AUTO_DOWNLOAD_WIFI_ONLY = device(booleanPreferencesKey("channel_auto_download_wifi_only"))
 
         // Custom playback speeds
         val LONG_PRESS_PLAYBACK_SPEED = device(floatPreferencesKey("long_press_playback_speed"))
         val SPEED_SWIPE_SIDE = device(stringPreferencesKey("speed_swipe_side"))
+        val AUDIO_BAR_TAP = device(stringPreferencesKey("audio_bar_tap"))
         val SPEED_SWIPE_STEP = device(floatPreferencesKey("speed_swipe_step"))
+        val TWO_FINGER_SPEED_SWIPE = device(booleanPreferencesKey("speed_two_finger_swipe"))
+        val HOLD_SPEED_SLIDE = device(booleanPreferencesKey("hold_speed_slide"))
 
         // Cache size
         val MEDIA_CACHE_SIZE_MB = device(intPreferencesKey("media_cache_size_mb"))
@@ -629,6 +705,7 @@ class PlayerPreferences(
         val SETTINGS_FIRST_SEEN = device(stringPreferencesKey("settings_first_seen"))
         val NEW_SETTINGS_HIGHLIGHT = device(booleanPreferencesKey("new_settings_highlight"))
         val NEW_SETTINGS_HIGHLIGHT_DAYS = device(intPreferencesKey("new_settings_highlight_days"))
+        val NEW_SETTINGS_HIGHLIGHT_HOURS = device(intPreferencesKey("new_settings_highlight_hours"))
 
         // AI channel list source: device-wide, like the list file it decides
         val AI_LIST_SOURCE_URL = device(stringPreferencesKey("ai_list_source_url"))
@@ -647,6 +724,8 @@ class PlayerPreferences(
     companion object {
         /** Names of the keys that moved to the device store, for the one-time copy. */
         internal val DEVICE_KEY_NAMES: Set<String> get() = DeviceKeys.NAMES
+
+        internal fun watchActionDefaultsMigration() = WatchActionDefaultsMigration(Keys.ONBOARDING_DONE, Keys.WATCH_ACTION_ORDER)
     }
 
     // Grid item size preference
@@ -675,7 +754,10 @@ class PlayerPreferences(
         }
     }
 
-    /** Settings key to the epoch day it was first seen on this device; null before Settings first opened. */
+    /**
+     * Settings key to when it was first seen on this device, in epoch milliseconds (an epoch day from
+     * builds before #2664); null before Settings first opened.
+     */
     val settingsFirstSeen: Flow<Map<String, Long>?> =
         context.devicePreferencesDataStore.data
             .map { preferences -> preferences[DeviceKeys.SETTINGS_FIRST_SEEN]?.let(::decodeFirstSeen) }
@@ -702,15 +784,19 @@ class PlayerPreferences(
         }
     }
 
-    /** How many days a new setting keeps its dot while [newSettingsHighlight] is on. */
-    val newSettingsHighlightDays: Flow<Int> =
+    /** How many hours a new setting keeps its dot while [newSettingsHighlight] is on; older builds stored days. */
+    val newSettingsHighlightHours: Flow<Int> =
         context.devicePreferencesDataStore.data
-            .map { preferences -> preferences[DeviceKeys.NEW_SETTINGS_HIGHLIGHT_DAYS] ?: DEFAULT_NEW_SETTINGS_HIGHLIGHT_DAYS }
-            .distinctUntilChanged()
+            .map { preferences ->
+                preferences[DeviceKeys.NEW_SETTINGS_HIGHLIGHT_HOURS]
+                    ?: preferences[DeviceKeys.NEW_SETTINGS_HIGHLIGHT_DAYS]?.let { it * HOURS_PER_DAY }
+                    ?: DEFAULT_NEW_SETTINGS_HIGHLIGHT_HOURS
+            }.distinctUntilChanged()
 
-    suspend fun setNewSettingsHighlightDays(days: Int) {
+    suspend fun setNewSettingsHighlightHours(hours: Int) {
         context.devicePreferencesDataStore.edit { preferences ->
-            preferences[DeviceKeys.NEW_SETTINGS_HIGHLIGHT_DAYS] = days
+            preferences[DeviceKeys.NEW_SETTINGS_HIGHLIGHT_HOURS] = hours
+            preferences.remove(DeviceKeys.NEW_SETTINGS_HIGHLIGHT_DAYS)
         }
     }
 
@@ -965,6 +1051,7 @@ class PlayerPreferences(
 
         return PlayerOverlayPreferences(
             castEnabled = device[DeviceKeys.OVERLAY_CAST_ENABLED] ?: overlayDefaults.castEnabled,
+            audioOnlyEnabled = device[DeviceKeys.OVERLAY_AUDIO_ONLY_ENABLED] ?: overlayDefaults.audioOnlyEnabled,
             captionsEnabled = device[DeviceKeys.OVERLAY_CC_ENABLED] ?: overlayDefaults.captionsEnabled,
             pipEnabled = device[DeviceKeys.OVERLAY_PIP_ENABLED] ?: overlayDefaults.pipEnabled,
             autoplayEnabled = device[DeviceKeys.OVERLAY_AUTOPLAY_ENABLED] ?: overlayDefaults.autoplayEnabled,
@@ -1044,6 +1131,16 @@ class PlayerPreferences(
     suspend fun setSbSkipNoticeEnabled(enabled: Boolean) {
         context.playerPreferencesDataStore.edit { preferences ->
             preferences[Keys.SB_SKIP_NOTICE_ENABLED] = enabled
+        }
+    }
+
+    val sbStartOff: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.SB_START_OFF] ?: false }
+
+    suspend fun setSbStartOff(off: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.SB_START_OFF] = off
         }
     }
 
@@ -1139,14 +1236,19 @@ class PlayerPreferences(
         }
     }
 
-    /** Whether the music player's action row shows a sleep timer button. */
-    val musicSleepTimerButton: Flow<Boolean> =
+    /**
+     * The music player's action row, in its order; empty when every button is off. Until the user picks
+     * their own, the old sleep timer switch still decides whether the default row ends with it.
+     */
+    val musicPlayerButtons: Flow<List<PlayerRowButton>> =
         context.playerPreferencesDataStore.data
-            .map { preferences -> preferences[Keys.MUSIC_SLEEP_TIMER_BUTTON] ?: false }
+            .map { preferences ->
+                parsePlayerRowButtons(preferences[Keys.MUSIC_PLAYER_BUTTONS], preferences[Keys.MUSIC_SLEEP_TIMER_BUTTON] ?: false)
+            }
 
-    suspend fun setMusicSleepTimerButton(enabled: Boolean) {
+    suspend fun setMusicPlayerButtons(buttons: List<PlayerRowButton>) {
         context.playerPreferencesDataStore.edit { preferences ->
-            preferences[Keys.MUSIC_SLEEP_TIMER_BUTTON] = enabled
+            preferences[Keys.MUSIC_PLAYER_BUTTONS] = buttons.joinToString(",") { it.name }
         }
     }
 
@@ -1493,6 +1595,22 @@ class PlayerPreferences(
         }
     }
 
+    /** Keeps the Shorts chip in search while the master switch hides Shorts everywhere else. */
+    val searchShortsWhenHidden: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences ->
+                preferences[Keys.SEARCH_SHORTS_WHEN_HIDDEN] ?: false
+            }
+
+    val effectiveSearchShortsChip: Flow<Boolean> =
+        combine(shortsContentEnabled, searchShortsWhenHidden) { master, keep -> master || keep }
+
+    suspend fun setSearchShortsWhenHidden(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.SEARCH_SHORTS_WHEN_HIDDEN] = enabled
+        }
+    }
+
     /**
      * When OFF the Library screen drops the horizontal preview shelves and lists each section as a
      * single navigation row with its item count.
@@ -1699,6 +1817,33 @@ class PlayerPreferences(
     suspend fun setBottomNavHideOnScroll(enabled: Boolean) {
         context.playerPreferencesDataStore.edit { preferences ->
             preferences[Keys.BOTTOM_NAV_HIDE_ON_SCROLL] = enabled
+        }
+    }
+
+    // When OFF, the feed tabs' top bar stays pinned instead of scrolling away with the feed.
+    val topBarHideOnScroll: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences ->
+                preferences[Keys.TOP_BAR_HIDE_ON_SCROLL] ?: true
+            }
+
+    suspend fun setTopBarHideOnScroll(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.TOP_BAR_HIDE_ON_SCROLL] = enabled
+        }
+    }
+
+    val videoCardStyle: Flow<VideoCardStyle> =
+        context.playerPreferencesDataStore.data
+            .map { preferences ->
+                preferences[Keys.VIDEO_CARD_STYLE]
+                    ?.let { stored -> runCatching { VideoCardStyle.valueOf(stored) }.getOrNull() }
+                    ?: VideoCardStyle.ROUNDED
+            }.distinctUntilChanged()
+
+    suspend fun setVideoCardStyle(style: VideoCardStyle) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.VIDEO_CARD_STYLE] = style.name
         }
     }
 
@@ -1934,6 +2079,53 @@ class PlayerPreferences(
         }
     }
 
+    val subsSearchOpensGlobal: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.SUBS_SEARCH_OPENS_GLOBAL] ?: false }
+            .distinctUntilChanged()
+
+    suspend fun setSubsSearchOpensGlobal(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.SUBS_SEARCH_OPENS_GLOBAL] = enabled
+        }
+    }
+
+    val hideTopSearchWithTab: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.HIDE_TOP_SEARCH_WITH_TAB] ?: false }
+            .distinctUntilChanged()
+
+    suspend fun setHideTopSearchWithTab(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.HIDE_TOP_SEARCH_WITH_TAB] = enabled
+        }
+    }
+
+    val channelOpensOnVideos: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.CHANNEL_OPENS_ON_VIDEOS] ?: false }
+            .distinctUntilChanged()
+
+    suspend fun setChannelOpensOnVideos(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.CHANNEL_OPENS_ON_VIDEOS] = enabled
+        }
+    }
+
+    /** The Unwatched or Watched chip last chosen on a channel's video tabs. */
+    val channelWatchFilter: Flow<WatchState> =
+        context.playerPreferencesDataStore.data
+            .map { preferences ->
+                runCatching { WatchState.valueOf(preferences[Keys.CHANNEL_WATCH_FILTER] ?: WatchState.ANY.name) }
+                    .getOrDefault(WatchState.ANY)
+            }.distinctUntilChanged()
+
+    suspend fun setChannelWatchFilter(state: WatchState) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.CHANNEL_WATCH_FILTER] = state.name
+        }
+    }
+
     // Music navigation enabled preference
     val musicNavigationEnabled: Flow<Boolean> =
         context.playerPreferencesDataStore.data
@@ -1983,6 +2175,16 @@ class PlayerPreferences(
         }
     }
 
+    val localMediaNavigationEnabled: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.LOCAL_MEDIA_NAV_TAB_ENABLED] ?: false }
+
+    suspend fun setLocalMediaNavigationEnabled(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.LOCAL_MEDIA_NAV_TAB_ENABLED] = enabled
+        }
+    }
+
     // Continue Watching shelf enabled preference
     val continueWatchingEnabled: Flow<Boolean> =
         context.playerPreferencesDataStore.data
@@ -2009,6 +2211,17 @@ class PlayerPreferences(
         }
     }
 
+    /** Playlists, Mixes and the Shorts shelf among related videos. */
+    val showRelatedCollections: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.SHOW_RELATED_COLLECTIONS] ?: true }
+
+    suspend fun setShowRelatedCollections(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.SHOW_RELATED_COLLECTIONS] = enabled
+        }
+    }
+
     /** Seconds a double tap on either side jumps; 0 turns double-tap seek off. */
     val doubleTapSeekSeconds: Flow<Int> =
         context.devicePreferencesDataStore.data
@@ -2019,6 +2232,20 @@ class PlayerPreferences(
     suspend fun setDoubleTapSeekSeconds(seconds: Int) {
         context.devicePreferencesDataStore.edit { preferences ->
             preferences[DeviceKeys.DOUBLE_TAP_SEEK_SECONDS] = seconds.coerceAtLeast(0)
+        }
+    }
+
+    val seekIndicatorStyle: Flow<SeekIndicatorStyle> =
+        context.devicePreferencesDataStore.data
+            .map { preferences ->
+                preferences[DeviceKeys.SEEK_INDICATOR_STYLE]
+                    ?.let { stored -> runCatching { SeekIndicatorStyle.valueOf(stored) }.getOrNull() }
+                    ?: SeekIndicatorStyle.DOME
+            }
+
+    suspend fun setSeekIndicatorStyle(style: SeekIndicatorStyle) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.SEEK_INDICATOR_STYLE] = style.name
         }
     }
 
@@ -2083,6 +2310,29 @@ class PlayerPreferences(
     suspend fun setRefreshHomeOnReselect(enabled: Boolean) {
         context.playerPreferencesDataStore.edit { preferences ->
             preferences[Keys.REFRESH_HOME_ON_RESELECT] = enabled
+        }
+    }
+
+    val searchAutoKeyboard: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.SEARCH_AUTO_KEYBOARD] ?: true }
+
+    suspend fun setSearchAutoKeyboard(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.SEARCH_AUTO_KEYBOARD] = enabled
+        }
+    }
+
+    val feedAutoplay: Flow<FeedAutoplay> =
+        context.playerPreferencesDataStore.data
+            .map { preferences ->
+                runCatching { FeedAutoplay.valueOf(preferences[Keys.FEED_AUTOPLAY] ?: FeedAutoplay.OFF.name) }
+                    .getOrDefault(FeedAutoplay.OFF)
+            }
+
+    suspend fun setFeedAutoplay(mode: FeedAutoplay) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.FEED_AUTOPLAY] = mode.name
         }
     }
 
@@ -2212,14 +2462,36 @@ class PlayerPreferences(
     val defaultQualityWifi: Flow<VideoQuality> =
         context.devicePreferencesDataStore.data
             .map { preferences ->
-                VideoQuality.fromString(preferences[DeviceKeys.DEFAULT_QUALITY_WIFI] ?: "1080p")
+                VideoQuality.fromString(preferences[DeviceKeys.DEFAULT_QUALITY_WIFI] ?: VideoQuality.AUTO.label)
             }
 
     val defaultQualityCellular: Flow<VideoQuality> =
         context.devicePreferencesDataStore.data
             .map { preferences ->
-                VideoQuality.fromString(preferences[DeviceKeys.DEFAULT_QUALITY_CELLULAR] ?: "480p")
+                VideoQuality.fromString(preferences[DeviceKeys.DEFAULT_QUALITY_CELLULAR] ?: VideoQuality.AUTO.label)
             }
+
+    /** Playback keeps to 30 fps streams where a video has them; see FrameRateLimit. */
+    val limitFrameRate30: Flow<Boolean> =
+        context.devicePreferencesDataStore.data
+            .map { preferences -> preferences[DeviceKeys.LIMIT_FRAME_RATE_30] ?: false }
+
+    suspend fun setLimitFrameRate30(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.LIMIT_FRAME_RATE_30] = enabled
+        }
+    }
+
+    /** Metered Wi-Fi (a hotspot, or a network marked metered) gets the mobile data quality settings (#2152). */
+    val meteredWifiAsMobile: Flow<Boolean> =
+        context.devicePreferencesDataStore.data
+            .map { preferences -> preferences[DeviceKeys.METERED_WIFI_AS_MOBILE] ?: DEFAULT_METERED_WIFI_AS_MOBILE }
+
+    suspend fun setMeteredWifiAsMobile(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.METERED_WIFI_AS_MOBILE] = enabled
+        }
+    }
 
     suspend fun setDefaultQualityWifi(quality: VideoQuality) {
         context.devicePreferencesDataStore.edit { preferences ->
@@ -2230,6 +2502,43 @@ class PlayerPreferences(
     suspend fun setDefaultQualityCellular(quality: VideoQuality) {
         context.devicePreferencesDataStore.edit { preferences ->
             preferences[DeviceKeys.DEFAULT_QUALITY_CELLULAR] = quality.label
+        }
+    }
+
+    /** Whether a quality picked in the player becomes the default for the network it was picked on (#2178). */
+    val rememberVideoQuality: Flow<Boolean> =
+        context.devicePreferencesDataStore.data.map { it[DeviceKeys.REMEMBER_VIDEO_QUALITY] ?: false }
+
+    suspend fun setRememberVideoQuality(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { it[DeviceKeys.REMEMBER_VIDEO_QUALITY] = enabled }
+    }
+
+    /** Whether Auto keeps to 480p while the mini player or a PiP window shows the video (#2257). */
+    val lowerQualityWhenSmall: Flow<Boolean> =
+        context.devicePreferencesDataStore.data.map { it[DeviceKeys.LOWER_QUALITY_WHEN_SMALL] ?: true }
+
+    suspend fun setLowerQualityWhenSmall(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { it[DeviceKeys.LOWER_QUALITY_WHEN_SMALL] = enabled }
+    }
+
+    /** Saves an in-player pick ([height] 0 is Auto) as this network's default, when [rememberVideoQuality] is on. */
+    suspend fun rememberPickedQuality(
+        height: Int,
+        onWifi: Boolean,
+    ) {
+        if (!rememberVideoQuality.first()) return
+        val quality = if (height <= 0) VideoQuality.AUTO else VideoQuality.fromHeight(height)
+        if (onWifi) setDefaultQualityWifi(quality) else setDefaultQualityCellular(quality)
+    }
+
+    /** The client the video ladder asks first; Automatic keeps the built-in order (#2235). */
+    val streamClient: Flow<StreamClient> =
+        context.devicePreferencesDataStore.data
+            .map { preferences -> StreamClient.fromKey(preferences[DeviceKeys.STREAM_CLIENT]) }
+
+    suspend fun setStreamClient(client: StreamClient) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.STREAM_CLIENT] = client.key
         }
     }
 
@@ -2449,6 +2758,16 @@ class PlayerPreferences(
         }
     }
 
+    val musicRadioSimilarMix: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.MUSIC_RADIO_SIMILAR_MIX] ?: true }
+
+    suspend fun setMusicRadioSimilarMix(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.MUSIC_RADIO_SIMILAR_MIX] = enabled
+        }
+    }
+
     // Autoplay for the playback queue (playlists / watch later) — independent of related-video autoplay.
     val queueAutoplayEnabled: Flow<Boolean> =
         context.playerPreferencesDataStore.data
@@ -2544,6 +2863,19 @@ class PlayerPreferences(
         }
     }
 
+    /** Whether the ambient light follows the picture quickly instead of gliding (#2234). */
+    val videoAmbientResponsive: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences ->
+                preferences[Keys.VIDEO_AMBIENT_RESPONSIVE] ?: false
+            }
+
+    suspend fun setVideoAmbientResponsive(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.VIDEO_AMBIENT_RESPONSIVE] = enabled
+        }
+    }
+
     // Video Loop
     val videoLoopEnabled: Flow<Boolean> =
         context.playerPreferencesDataStore.data
@@ -2573,7 +2905,7 @@ class PlayerPreferences(
         }
     }
 
-    /** Videos and Shorts are turned down to YouTube's loudness level, as on youtube.com, once chosen (#1641). */
+    /** Videos and Shorts are turned down to YouTube's loudness level, as on youtube.com (#1641). */
     val videoVolumeNormalizationEnabled: Flow<Boolean> =
         context.playerPreferencesDataStore.data
             .map { preferences -> preferences[Keys.VIDEO_VOLUME_NORMALIZATION] ?: DEFAULT_VIDEO_VOLUME_NORMALIZATION }
@@ -2582,6 +2914,18 @@ class PlayerPreferences(
     suspend fun setVideoVolumeNormalizationEnabled(enabled: Boolean) {
         context.playerPreferencesDataStore.edit { preferences ->
             preferences[Keys.VIDEO_VOLUME_NORMALIZATION] = enabled
+        }
+    }
+
+    /** Videos and Shorts play YouTube's dynamic-range-compressed copy of their audio when it has one. */
+    val videoStableVolume: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.VIDEO_STABLE_VOLUME] ?: DEFAULT_VIDEO_STABLE_VOLUME }
+            .distinctUntilChanged()
+
+    suspend fun setVideoStableVolume(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.VIDEO_STABLE_VOLUME] = enabled
         }
     }
 
@@ -2832,6 +3176,16 @@ class PlayerPreferences(
         }
     }
 
+    val updatePageOnLaunch: Flow<Boolean> =
+        context.devicePreferencesDataStore.data
+            .map { preferences -> preferences[DeviceKeys.UPDATE_PAGE_ON_LAUNCH] ?: true }
+
+    suspend fun setUpdatePageOnLaunch(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.UPDATE_PAGE_ON_LAUNCH] = enabled
+        }
+    }
+
     val notifGeneralEnabled: Flow<Boolean> =
         context.playerPreferencesDataStore.data
             .map { preferences -> preferences[Keys.NOTIF_GENERAL_ENABLED] ?: true }
@@ -2850,6 +3204,15 @@ class PlayerPreferences(
     suspend fun setOverlayCastEnabled(enabled: Boolean) {
         context.devicePreferencesDataStore.edit { preferences ->
             preferences[DeviceKeys.OVERLAY_CAST_ENABLED] = enabled
+        }
+    }
+
+    val overlayAudioOnlyEnabled: Flow<Boolean> =
+        overlayPreferences.map { it.audioOnlyEnabled }.distinctUntilChanged()
+
+    suspend fun setOverlayAudioOnlyEnabled(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.OVERLAY_AUDIO_ONLY_ENABLED] = enabled
         }
     }
 
@@ -3155,12 +3518,33 @@ class PlayerPreferences(
         }
     }
 
+    /**
+     * Captions in Shorts: empty follows [autoEnableSubtitles] and [preferredSubtitleLanguage],
+     * "off" keeps them off, anything else is the language picked last for a reel.
+     */
+    val shortsCaptions: Flow<String> =
+        context.devicePreferencesDataStore.data
+            .map { preferences -> preferences[DeviceKeys.SHORTS_CAPTIONS].orEmpty() }
+            .distinctUntilChanged()
+
+    suspend fun setShortsCaptions(choice: String) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.SHORTS_CAPTIONS] = choice
+        }
+    }
+
     /** Turn captions on by themselves whenever the preferred language is available. */
     val autoEnableSubtitles: Flow<Boolean> =
         context.playerPreferencesDataStore.data
             .map { preferences ->
                 preferences[Keys.AUTO_ENABLE_SUBTITLES] ?: false
             }.distinctUntilChanged()
+
+    /** True only once the viewer switched automatic captions off; unset is not a choice. */
+    val autoSubtitlesTurnedOff: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.AUTO_ENABLE_SUBTITLES] == false }
+            .distinctUntilChanged()
 
     suspend fun setAutoEnableSubtitles(enabled: Boolean) {
         context.playerPreferencesDataStore.edit { preferences ->
@@ -3255,6 +3639,17 @@ class PlayerPreferences(
     suspend fun setAutoDownloadLikedMusic(enabled: Boolean) {
         context.devicePreferencesDataStore.edit { preferences ->
             preferences[DeviceKeys.AUTO_DOWNLOAD_LIKED_MUSIC] = enabled
+        }
+    }
+
+    val autoDownloadPlaylistAdditions: Flow<Boolean> =
+        context.devicePreferencesDataStore.data
+            .map { preferences -> preferences[DeviceKeys.AUTO_DOWNLOAD_PLAYLIST_ADDITIONS] ?: false }
+            .distinctUntilChanged()
+
+    suspend fun setAutoDownloadPlaylistAdditions(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.AUTO_DOWNLOAD_PLAYLIST_ADDITIONS] = enabled
         }
     }
 
@@ -3367,6 +3762,53 @@ class PlayerPreferences(
         }
     }
 
+    /** Whether music fades out when paused and back in when played (#2552). */
+    val musicPauseFadeEnabled: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.FADE_PAUSE_RESUME] ?: false }
+            .distinctUntilChanged()
+
+    suspend fun setMusicPauseFadeEnabled(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.FADE_PAUSE_RESUME] = enabled
+        }
+    }
+
+    val musicPauseFadeMs: Flow<Int> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.FADE_PAUSE_RESUME_MS] ?: DEFAULT_PAUSE_FADE_MS }
+            .distinctUntilChanged()
+
+    suspend fun setMusicPauseFadeMs(ms: Int) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.FADE_PAUSE_RESUME_MS] = ms
+        }
+    }
+
+    /** A pause between songs, 0 for none (#2291). */
+    val musicTrackGapMs: Flow<Int> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.MUSIC_TRACK_GAP_MS] ?: 0 }
+            .distinctUntilChanged()
+
+    suspend fun setMusicTrackGapMs(ms: Int) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.MUSIC_TRACK_GAP_MS] = ms
+        }
+    }
+
+    /** Songs of one album played in order skip the pause between songs. */
+    val musicTrackGapKeepAlbums: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.MUSIC_TRACK_GAP_KEEP_ALBUMS] ?: true }
+            .distinctUntilChanged()
+
+    suspend fun setMusicTrackGapKeepAlbums(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.MUSIC_TRACK_GAP_KEEP_ALBUMS] = enabled
+        }
+    }
+
     /** How the two songs' volumes move during a crossfade. */
     val musicCrossfadeCurve: Flow<CrossfadeCurve> =
         context.playerPreferencesDataStore.data
@@ -3391,15 +3833,29 @@ class PlayerPreferences(
         }
     }
 
-    /** Vertical swipes on the music player's left and right thirds change speed and volume. */
-    val musicSideSwipes: Flow<Boolean> =
+    // Both switches replace the one music_side_swipes switch (#2517), so each starts from its value.
+
+    /** Vertical swipes on the music player's left third change the speed. */
+    val musicSpeedSwipe: Flow<Boolean> =
         context.devicePreferencesDataStore.data
-            .map { preferences -> preferences[DeviceKeys.MUSIC_SIDE_SWIPES] ?: false }
+            .map { preferences -> preferences[DeviceKeys.MUSIC_SPEED_SWIPE] ?: preferences[DeviceKeys.MUSIC_SIDE_SWIPES] ?: false }
             .distinctUntilChanged()
 
-    suspend fun setMusicSideSwipes(enabled: Boolean) {
+    suspend fun setMusicSpeedSwipe(enabled: Boolean) {
         context.devicePreferencesDataStore.edit { preferences ->
-            preferences[DeviceKeys.MUSIC_SIDE_SWIPES] = enabled
+            preferences[DeviceKeys.MUSIC_SPEED_SWIPE] = enabled
+        }
+    }
+
+    /** Vertical swipes on the music player's right third change the volume. */
+    val musicVolumeSwipe: Flow<Boolean> =
+        context.devicePreferencesDataStore.data
+            .map { preferences -> preferences[DeviceKeys.MUSIC_VOLUME_SWIPE] ?: preferences[DeviceKeys.MUSIC_SIDE_SWIPES] ?: false }
+            .distinctUntilChanged()
+
+    suspend fun setMusicVolumeSwipe(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.MUSIC_VOLUME_SWIPE] = enabled
         }
     }
 
@@ -3467,6 +3923,29 @@ class PlayerPreferences(
         }
     }
 
+    val animatedArtworkSource: Flow<ArtworkSource> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> resolveArtworkSource(preferences[Keys.ANIMATED_ARTWORK_SOURCE]) }
+            .distinctUntilChanged()
+
+    suspend fun setAnimatedArtworkSource(source: ArtworkSource) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.ANIMATED_ARTWORK_SOURCE] = source.name
+        }
+    }
+
+    /** With [ArtworkSource.BOTH], whether the song's Canvas is tried before the album's loop. */
+    val animatedArtworkCanvasFirst: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.ANIMATED_ARTWORK_CANVAS_FIRST] ?: false }
+            .distinctUntilChanged()
+
+    suspend fun setAnimatedArtworkCanvasFirst(canvasFirst: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.ANIMATED_ARTWORK_CANVAS_FIRST] = canvasFirst
+        }
+    }
+
     val animatedArtworkWifiOnly: Flow<Boolean> =
         context.devicePreferencesDataStore.data
             .map { preferences -> preferences[DeviceKeys.ANIMATED_ARTWORK_WIFI_ONLY] ?: true }
@@ -3475,6 +3954,17 @@ class PlayerPreferences(
     suspend fun setAnimatedArtworkWifiOnly(enabled: Boolean) {
         context.devicePreferencesDataStore.edit { preferences ->
             preferences[DeviceKeys.ANIMATED_ARTWORK_WIFI_ONLY] = enabled
+        }
+    }
+
+    val animatedArtworkQuality: Flow<ArtworkLoopQuality> =
+        context.devicePreferencesDataStore.data
+            .map { preferences -> resolveArtworkLoopQuality(preferences[DeviceKeys.ANIMATED_ARTWORK_QUALITY]) }
+            .distinctUntilChanged()
+
+    suspend fun setAnimatedArtworkQuality(quality: ArtworkLoopQuality) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.ANIMATED_ARTWORK_QUALITY] = quality.name
         }
     }
 
@@ -3584,6 +4074,16 @@ class PlayerPreferences(
                     ?: SpeedSwipeSide.OFF
             }
 
+    val audioBarTap: Flow<AudioBarTap> =
+        context.devicePreferencesDataStore.data
+            .map { preferences -> AudioBarTap.fromStored(preferences[DeviceKeys.AUDIO_BAR_TAP]) }
+
+    suspend fun setAudioBarTap(tap: AudioBarTap) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.AUDIO_BAR_TAP] = tap.name
+        }
+    }
+
     suspend fun setSpeedSwipeSide(side: SpeedSwipeSide) {
         context.devicePreferencesDataStore.edit { preferences ->
             preferences[DeviceKeys.SPEED_SWIPE_SIDE] = side.name
@@ -3602,11 +4102,33 @@ class PlayerPreferences(
         }
     }
 
+    /** A two-finger vertical swipe in fullscreen changes the speed, leaving both screen halves to brightness and volume. */
+    val twoFingerSpeedSwipe: Flow<Boolean> =
+        context.devicePreferencesDataStore.data
+            .map { preferences -> preferences[DeviceKeys.TWO_FINGER_SPEED_SWIPE] ?: false }
+
+    suspend fun setTwoFingerSpeedSwipe(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.TWO_FINGER_SPEED_SWIPE] = enabled
+        }
+    }
+
+    /** A sideways slide during a press-and-hold steps the held speed. */
+    val holdSpeedSlide: Flow<Boolean> =
+        context.devicePreferencesDataStore.data
+            .map { preferences -> preferences[DeviceKeys.HOLD_SPEED_SLIDE] ?: true }
+
+    suspend fun setHoldSpeedSlide(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            preferences[DeviceKeys.HOLD_SPEED_SLIDE] = enabled
+        }
+    }
+
     // Subscriptions feed view mode
     val subsFullWidthView: Flow<Boolean> =
         context.playerPreferencesDataStore.data
             .map { preferences ->
-                preferences[Keys.SUBS_FULL_WIDTH_VIEW] ?: false
+                screenLayoutFlag(preferences[Keys.SUBS_FULL_WIDTH_VIEW], preferences[Keys.HOME_VIEW_MODE], flagMeansList = false)
             }
 
     suspend fun setSubsFullWidthView(enabled: Boolean) {
@@ -3755,6 +4277,17 @@ class PlayerPreferences(
         }
     }
 
+    /** Off: Subscriptions refreshes only on a pull, a tab tap or Retry, and new uploads wait behind New videos (#2574). */
+    val subscriptionRefreshWhenOpened: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.SUBS_REFRESH_WHEN_OPENED] ?: true }
+
+    suspend fun setSubscriptionRefreshWhenOpened(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.SUBS_REFRESH_WHEN_OPENED] = enabled
+        }
+    }
+
     val subscriptionLastRefreshTime: Flow<Long> =
         context.playerPreferencesDataStore.data
             .map { preferences -> preferences[Keys.SUBS_LAST_REFRESH_TIME] ?: 0L }
@@ -3780,6 +4313,33 @@ class PlayerPreferences(
     suspend fun setSubscriptionShowCheckedVideoCount(enabled: Boolean) {
         context.playerPreferencesDataStore.edit { preferences ->
             preferences[Keys.SUBS_SHOW_CHECKED_VIDEO_COUNT] = enabled
+        }
+    }
+
+    /** Where the inbox starts listing feed uploads: [initial] on first use, kept from then on. */
+    suspend fun inboxFeedSince(initial: Long): Long {
+        context.playerPreferencesDataStore.data
+            .first()[Keys.INBOX_FEED_SINCE]
+            ?.let { return it }
+        var since = initial
+        context.playerPreferencesDataStore.edit { preferences ->
+            since = preferences[Keys.INBOX_FEED_SINCE] ?: initial.also { preferences[Keys.INBOX_FEED_SINCE] = it }
+        }
+        return since
+    }
+
+    /** Which followed channels the inbox lists new uploads from; the phone notifications always follow the bell. */
+    val inboxSource: Flow<InboxSource> =
+        context.playerPreferencesDataStore.data
+            .map { preferences ->
+                preferences[Keys.INBOX_SOURCE]
+                    ?.let { stored -> InboxSource.entries.firstOrNull { it.name == stored } }
+                    ?: InboxSource.ALL
+            }.distinctUntilChanged()
+
+    suspend fun setInboxSource(source: InboxSource) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.INBOX_SOURCE] = source.name
         }
     }
 
@@ -4206,6 +4766,81 @@ class PlayerPreferences(
         }
     }
 
+    val channelAutoDownloadEnabled: Flow<Boolean> =
+        context.devicePreferencesDataStore.data.map { it[DeviceKeys.CHANNEL_AUTO_DOWNLOAD_ENABLED] ?: false }
+
+    suspend fun setChannelAutoDownloadEnabled(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { it[DeviceKeys.CHANNEL_AUTO_DOWNLOAD_ENABLED] = enabled }
+    }
+
+    val channelAutoDownloadQuality: Flow<DownloadBatchQuality> =
+        context.devicePreferencesDataStore.data.map {
+            DownloadBatchQuality.fromStorage(it[DeviceKeys.CHANNEL_AUTO_DOWNLOAD_QUALITY])
+        }
+
+    suspend fun setChannelAutoDownloadQuality(quality: DownloadBatchQuality) {
+        context.devicePreferencesDataStore.edit { it[DeviceKeys.CHANNEL_AUTO_DOWNLOAD_QUALITY] = quality.name }
+    }
+
+    /** The quality a playlist download sheet last downloaded at, which it opens on next time. */
+    val lastBatchDownloadQuality: Flow<DownloadBatchQuality> =
+        context.devicePreferencesDataStore.data.map {
+            DownloadBatchQuality.fromStorage(it[DeviceKeys.LAST_BATCH_DOWNLOAD_QUALITY])
+        }
+
+    suspend fun setLastBatchDownloadQuality(quality: DownloadBatchQuality) {
+        context.devicePreferencesDataStore.edit { it[DeviceKeys.LAST_BATCH_DOWNLOAD_QUALITY] = quality.name }
+    }
+
+    val channelAutoDownloadShorts: Flow<Boolean> =
+        context.devicePreferencesDataStore.data.map { it[DeviceKeys.CHANNEL_AUTO_DOWNLOAD_SHORTS] ?: false }
+
+    suspend fun setChannelAutoDownloadShorts(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { it[DeviceKeys.CHANNEL_AUTO_DOWNLOAD_SHORTS] = enabled }
+    }
+
+    val channelAutoDownloadWifiOnly: Flow<Boolean> =
+        context.devicePreferencesDataStore.data.map { it[DeviceKeys.CHANNEL_AUTO_DOWNLOAD_WIFI_ONLY] ?: true }
+
+    suspend fun setChannelAutoDownloadWifiOnly(enabled: Boolean) {
+        context.devicePreferencesDataStore.edit { it[DeviceKeys.CHANNEL_AUTO_DOWNLOAD_WIFI_ONLY] = enabled }
+    }
+
+    /** Channels whose new uploads download on their own while [channelAutoDownloadEnabled] is on. */
+    val autoDownloadChannels: Flow<Set<String>> =
+        context.playerPreferencesDataStore.data.map { it[Keys.AUTO_DOWNLOAD_CHANNELS].orEmpty() }
+
+    suspend fun setChannelAutoDownload(
+        channelId: String,
+        enabled: Boolean,
+    ) {
+        if (channelId.isBlank()) return
+        context.playerPreferencesDataStore.edit { preferences ->
+            val current = preferences[Keys.AUTO_DOWNLOAD_CHANNELS].orEmpty()
+            preferences[Keys.AUTO_DOWNLOAD_CHANNELS] = if (enabled) current + channelId else current - channelId
+        }
+    }
+
+    /** New uploads waiting for Wi-Fi, each stored as [PendingChannelDownloads] encodes it. */
+    internal val channelAutoDownloadPending: Flow<Set<String>> =
+        context.playerPreferencesDataStore.data.map { it[Keys.CHANNEL_AUTO_DOWNLOAD_PENDING].orEmpty() }
+
+    internal suspend fun addChannelAutoDownloadPending(entries: List<PendingChannelDownload>) {
+        if (entries.isEmpty()) return
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.CHANNEL_AUTO_DOWNLOAD_PENDING] =
+                PendingChannelDownloads.add(preferences[Keys.CHANNEL_AUTO_DOWNLOAD_PENDING].orEmpty(), entries)
+        }
+    }
+
+    internal suspend fun removeChannelAutoDownloadPending(videoIds: Set<String>) {
+        if (videoIds.isEmpty()) return
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.CHANNEL_AUTO_DOWNLOAD_PENDING] =
+                PendingChannelDownloads.remove(preferences[Keys.CHANNEL_AUTO_DOWNLOAD_PENDING].orEmpty(), videoIds)
+        }
+    }
+
     val upcomingVideoReminderIds: Flow<Set<String>> =
         context.playerPreferencesDataStore.data
             .map { preferences ->
@@ -4259,6 +4894,16 @@ class PlayerPreferences(
     suspend fun setHideUnplayableVideosFromSubscriptions(enabled: Boolean) {
         context.playerPreferencesDataStore.edit { preferences ->
             preferences[Keys.HIDE_UNPLAYABLE_SUBSCRIPTIONS] = enabled
+        }
+    }
+
+    val hideMembersOnly: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.HIDE_MEMBERS_ONLY] ?: false }
+
+    suspend fun setHideMembersOnly(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.HIDE_MEMBERS_ONLY] = enabled
         }
     }
 
@@ -4396,6 +5041,93 @@ class PlayerPreferences(
         }
     }
 
+    /** The hashtags, or the place, YouTube prints above a video's title (#2665). */
+    val videoHashtagsAboveTitle: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.VIDEO_HASHTAGS_ABOVE_TITLE] ?: true }
+
+    suspend fun setVideoHashtagsAboveTitle(show: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.VIDEO_HASHTAGS_ABOVE_TITLE] = show
+        }
+    }
+
+    /** The buttons under a video in the user's order, as comma-joined names; empty keeps the default order. */
+    val watchActionOrder: Flow<String> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.WATCH_ACTION_ORDER] ?: "" }
+
+    val hiddenWatchActions: Flow<Set<String>> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.HIDDEN_WATCH_ACTIONS] ?: emptySet() }
+
+    suspend fun setWatchActionOrder(order: String) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.WATCH_ACTION_ORDER] = order
+        }
+    }
+
+    suspend fun setWatchActionHidden(
+        name: String,
+        hidden: Boolean,
+    ) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            val current = preferences[Keys.HIDDEN_WATCH_ACTIONS].orEmpty()
+            preferences[Keys.HIDDEN_WATCH_ACTIONS] = if (hidden) current + name else current - name
+        }
+    }
+
+    /**
+     * Share also covers both copy buttons, which leave the row. On by default only for a profile made
+     * after sharing moved up, so nobody's row changes under them.
+     */
+    val combineShareActions: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.COMBINE_SHARE_ACTIONS] ?: (preferences[WatchActionDefaultsMigration.UPGRADED] != true) }
+
+    suspend fun setCombineShareActions(combine: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.COMBINE_SHARE_ACTIONS] = combine
+        }
+    }
+
+    /** The action row shows icons alone, its labels in tooltips, so more buttons fit on screen. */
+    val iconOnlyWatchActions: Flow<Boolean> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.WATCH_ACTIONS_ICON_ONLY] ?: false }
+
+    suspend fun setIconOnlyWatchActions(iconOnly: Boolean) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.WATCH_ACTIONS_ICON_ONLY] = iconOnly
+        }
+    }
+
+    /** Apps a link was shared to from this device, newest first, as flattened component names. */
+    val recentShareTargets: Flow<List<String>> =
+        context.devicePreferencesDataStore.data
+            .map { preferences -> RecentShareTargets.decode(preferences[DeviceKeys.RECENT_SHARE_TARGETS]) }
+
+    suspend fun recordShareTarget(component: String) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            val current = RecentShareTargets.decode(preferences[DeviceKeys.RECENT_SHARE_TARGETS])
+            preferences[DeviceKeys.RECENT_SHARE_TARGETS] = RecentShareTargets.encode(RecentShareTargets.after(current, component))
+        }
+    }
+
+    suspend fun forgetShareTargets(components: Collection<String>) {
+        context.devicePreferencesDataStore.edit { preferences ->
+            val current = RecentShareTargets.decode(preferences[DeviceKeys.RECENT_SHARE_TARGETS])
+            preferences[DeviceKeys.RECENT_SHARE_TARGETS] = RecentShareTargets.encode(current - components.toSet())
+        }
+    }
+
+    suspend fun resetWatchActions() {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences.remove(Keys.WATCH_ACTION_ORDER)
+            preferences.remove(Keys.HIDDEN_WATCH_ACTIONS)
+        }
+    }
+
     // Video card inline like/dislike action buttons (default off)
     val videoCardActionsEnabled: Flow<Boolean> =
         context.playerPreferencesDataStore.data
@@ -4452,7 +5184,9 @@ class PlayerPreferences(
     // Screen-level view mode toggles
     val searchIsGridMode: Flow<Boolean> =
         context.playerPreferencesDataStore.data
-            .map { preferences -> preferences[Keys.SEARCH_IS_GRID_MODE] ?: false }
+            .map { preferences ->
+                screenLayoutFlag(preferences[Keys.SEARCH_IS_GRID_MODE], preferences[Keys.HOME_VIEW_MODE], flagMeansList = true)
+            }
 
     suspend fun setSearchIsGridMode(isGrid: Boolean) {
         context.playerPreferencesDataStore.edit { preferences ->
@@ -4462,7 +5196,9 @@ class PlayerPreferences(
 
     val channelIsGridView: Flow<Boolean> =
         context.playerPreferencesDataStore.data
-            .map { preferences -> preferences[Keys.CHANNEL_IS_GRID_VIEW] ?: false }
+            .map { preferences ->
+                screenLayoutFlag(preferences[Keys.CHANNEL_IS_GRID_VIEW], preferences[Keys.HOME_VIEW_MODE], flagMeansList = false)
+            }
 
     suspend fun setChannelIsGridView(isGrid: Boolean) {
         context.playerPreferencesDataStore.edit { preferences ->
@@ -4472,11 +5208,34 @@ class PlayerPreferences(
 
     val categoriesIsListView: Flow<Boolean> =
         context.playerPreferencesDataStore.data
-            .map { preferences -> preferences[Keys.CATEGORIES_IS_LIST_VIEW] ?: false }
+            .map { preferences ->
+                screenLayoutFlag(preferences[Keys.CATEGORIES_IS_LIST_VIEW], preferences[Keys.HOME_VIEW_MODE], flagMeansList = true)
+            }
 
     suspend fun setCategoriesIsListView(isList: Boolean) {
         context.playerPreferencesDataStore.edit { preferences ->
             preferences[Keys.CATEGORIES_IS_LIST_VIEW] = isList
+        }
+    }
+
+    val exploreStartCategory: Flow<ExploreStartCategory> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> ExploreStartCategory.fromString(preferences[Keys.EXPLORE_START_CATEGORY]) }
+
+    suspend fun setExploreStartCategory(category: ExploreStartCategory) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.EXPLORE_START_CATEGORY] = category.name
+        }
+    }
+
+    /** The name of the [io.github.aedev.flow.innertube.pages.explore.ExploreDestination] last opened. */
+    val exploreLastCategory: Flow<String?> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.EXPLORE_LAST_CATEGORY] }
+
+    suspend fun setExploreLastCategory(name: String) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.EXPLORE_LAST_CATEGORY] = name
         }
     }
 
@@ -4558,6 +5317,14 @@ class PlayerPreferences(
         context.devicePreferencesDataStore.edit { it[DeviceKeys.DISK_READ_AHEAD_MINUTES] = minutes }
     }
 
+    /** The last bandwidth estimate per network type, encoded by `BandwidthSeeds`. */
+    val bandwidthSeeds: Flow<String> =
+        context.devicePreferencesDataStore.data.map { it[DeviceKeys.BANDWIDTH_SEEDS].orEmpty() }
+
+    suspend fun setBandwidthSeeds(encoded: String) {
+        context.devicePreferencesDataStore.edit { it[DeviceKeys.BANDWIDTH_SEEDS] = encoded }
+    }
+
     val diskReadAheadUnmeteredOnly: Flow<Boolean> =
         context.devicePreferencesDataStore.data.map { it[DeviceKeys.DISK_READ_AHEAD_UNMETERED_ONLY] ?: true }
 
@@ -4569,12 +5336,12 @@ class PlayerPreferences(
     val downloadThreads: Flow<Int> =
         context.devicePreferencesDataStore.data
             .map { preferences ->
-                preferences[DeviceKeys.DOWNLOAD_THREADS] ?: 3
+                (preferences[DeviceKeys.DOWNLOAD_THREADS] ?: 3).coerceIn(1, MAX_DOWNLOAD_THREADS)
             }
 
     suspend fun setDownloadThreads(threads: Int) {
         context.devicePreferencesDataStore.edit { preferences ->
-            preferences[DeviceKeys.DOWNLOAD_THREADS] = threads
+            preferences[DeviceKeys.DOWNLOAD_THREADS] = threads.coerceIn(1, MAX_DOWNLOAD_THREADS)
         }
     }
 
@@ -5025,6 +5792,74 @@ class PlayerPreferences(
         context.playerPreferencesDataStore.edit { it[Keys.IMMERSIVE_LYRICS_ON_COVER] = enabled }
     }
 
+    /** What lyrics on the cover do to Immersive Artwork behind them. */
+    val musicLyricsBackdrop: Flow<LyricsBackdrop> =
+        context.playerPreferencesDataStore.data.map { LyricsBackdrop.fromStored(it[Keys.MUSIC_LYRICS_BACKDROP]) }
+
+    suspend fun setMusicLyricsBackdrop(backdrop: LyricsBackdrop) {
+        context.playerPreferencesDataStore.edit { it[Keys.MUSIC_LYRICS_BACKDROP] = backdrop.name }
+    }
+
+    /** How Immersive Artwork draws a still cover: filling the top of the screen, or whole. */
+    val immersiveArtworkLook: Flow<ImmersiveArtworkLook> =
+        context.playerPreferencesDataStore.data.map { ImmersiveArtworkLook.fromStored(it[Keys.IMMERSIVE_ARTWORK_LOOK]) }
+
+    suspend fun setImmersiveArtworkLook(look: ImmersiveArtworkLook) {
+        context.playerPreferencesDataStore.edit { it[Keys.IMMERSIVE_ARTWORK_LOOK] = look.name }
+    }
+
+    /** Whether Immersive Artwork drops its blurred copy, shade and fade, so the artwork shows in full behind the controls. */
+    val immersiveFullArtwork: Flow<Boolean> =
+        context.playerPreferencesDataStore.data.map { it[Keys.IMMERSIVE_FULL_ARTWORK] ?: false }
+
+    suspend fun setImmersiveFullArtwork(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { it[Keys.IMMERSIVE_FULL_ARTWORK] = enabled }
+    }
+
+    /** Whether the full music player shows the line being sung under the title, as the lock screen does. */
+    val musicPlayerLyricLine: Flow<Boolean> =
+        context.playerPreferencesDataStore.data.map { it[Keys.MUSIC_PLAYER_LYRIC_LINE] ?: false }
+
+    suspend fun setMusicPlayerLyricLine(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { it[Keys.MUSIC_PLAYER_LYRIC_LINE] = enabled }
+    }
+
+    /** Whether the music player's top bar drops "Now playing" and the playing-from line (#2649). */
+    val musicPlayerHideTitle: Flow<Boolean> =
+        context.playerPreferencesDataStore.data.map { it[Keys.MUSIC_PLAYER_HIDE_TITLE] ?: false }
+
+    suspend fun setMusicPlayerHideTitle(enabled: Boolean) {
+        context.playerPreferencesDataStore.edit { it[Keys.MUSIC_PLAYER_HIDE_TITLE] = enabled }
+    }
+
+    /** What a tap on the full music player's cover does. */
+    val musicCoverTap: Flow<MusicCoverTap> =
+        context.playerPreferencesDataStore.data
+            .map { preferences ->
+                runCatching { MusicCoverTap.valueOf(preferences[Keys.MUSIC_COVER_TAP] ?: MusicCoverTap.FULLSCREEN.name) }
+                    .getOrDefault(MusicCoverTap.FULLSCREEN)
+            }
+
+    suspend fun setMusicCoverTap(tap: MusicCoverTap) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.MUSIC_COVER_TAP] = tap.name
+        }
+    }
+
+    /** How the full music player draws its transport and action buttons. */
+    val musicButtonStyle: Flow<MusicButtonStyle> =
+        context.playerPreferencesDataStore.data
+            .map { preferences ->
+                runCatching { MusicButtonStyle.valueOf(preferences[Keys.MUSIC_BUTTON_STYLE] ?: MusicButtonStyle.MODERN.name) }
+                    .getOrDefault(MusicButtonStyle.MODERN)
+            }
+
+    suspend fun setMusicButtonStyle(style: MusicButtonStyle) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.MUSIC_BUTTON_STYLE] = style.name
+        }
+    }
+
     /** Whether lyrics are looked up only when the player or its lyrics open, or for lock screen lyrics. */
     val lyricsOnDemand: Flow<Boolean> =
         context.playerPreferencesDataStore.data.map { it[Keys.LYRICS_ON_DEMAND] ?: false }
@@ -5472,12 +6307,17 @@ internal fun exportedPreferences(
 ): Map<Preferences.Key<*>, Any> = profile.filterKeys { it.name !in deviceNames } + device
 
 const val DEFAULT_NEW_SETTINGS_HIGHLIGHT = false
-const val DEFAULT_NEW_SETTINGS_HIGHLIGHT_DAYS = 7
+const val DEFAULT_NEW_SETTINGS_HIGHLIGHT_HOURS = 168
+private const val HOURS_PER_DAY = 24
 
 private val FirstSeenSerializer = MapSerializer(String.serializer(), Long.serializer())
 
-/** Loud videos play at their own level unless the user turns levelling on. */
-const val DEFAULT_VIDEO_VOLUME_NORMALIZATION = false
+/** Loud videos are turned down to YouTube's loudness level until the user turns levelling off. */
+const val DEFAULT_VIDEO_VOLUME_NORMALIZATION = true
+
+const val DEFAULT_VIDEO_STABLE_VOLUME = false
+
+const val DEFAULT_METERED_WIFI_AS_MOBILE = true
 
 /** How the skip button looks over the video. Stored and synced by name. */
 enum class SponsorBlockSkipButtonStyle {
@@ -5511,6 +6351,7 @@ enum class SponsorBlockAction {
 }
 
 const val DEFAULT_CROSSFADE_MS = 3_000
+const val DEFAULT_PAUSE_FADE_MS = 400
 private const val MS_PER_CROSSFADE_SECOND = 1_000
 
 /** How the two songs' volumes move during a crossfade, in the order settings list them. */
@@ -5769,10 +6610,71 @@ internal fun parseMiniBarButtons(stored: String?): List<MiniBarButton> =
         ?.take(MAX_MINI_BAR_BUTTONS)
         ?: DefaultMiniBarButtons
 
+/** A button the full music player's action row can show. Stored by name, in the user's order. */
+enum class PlayerRowButton {
+    LYRICS,
+    SHUFFLE,
+    REPEAT,
+    QUEUE,
+    SLEEP_TIMER,
+    ADD_TO_PLAYLIST,
+    AUDIO_EFFECTS,
+    CAST,
+    LIKE,
+    DOWNLOAD,
+}
+
+/** How many buttons the music player's action row shows at most, beside More. */
+const val MAX_PLAYER_ROW_BUTTONS = 5
+
+/** The row before buttons could be picked: the old sleep timer switch added its button at the end. */
+fun defaultPlayerRowButtons(sleepTimerButton: Boolean): List<PlayerRowButton> =
+    listOfNotNull(
+        PlayerRowButton.LYRICS,
+        PlayerRowButton.SHUFFLE,
+        PlayerRowButton.REPEAT,
+        PlayerRowButton.QUEUE,
+        PlayerRowButton.SLEEP_TIMER.takeIf { sleepTimerButton },
+    )
+
+/** Stored button names back as buttons: unknown names skipped, at most [MAX_PLAYER_ROW_BUTTONS]; nothing stored means the defaults. */
+internal fun parsePlayerRowButtons(
+    stored: String?,
+    sleepTimerButton: Boolean,
+): List<PlayerRowButton> =
+    stored
+        ?.split(',')
+        ?.mapNotNull { name -> runCatching { PlayerRowButton.valueOf(name) }.getOrNull() }
+        ?.distinct()
+        ?.take(MAX_PLAYER_ROW_BUTTONS)
+        ?: defaultPlayerRowButtons(sleepTimerButton)
+
 /** What a tap on the mini player's cover does: open the player as the rest of the bar does, or play and pause. */
 enum class MiniCoverTap {
     OPEN,
     PLAY_PAUSE,
+}
+
+/**
+ * What a tap on the full music player's cover does: show the cover full screen with the lyric line, switch
+ * the player to Immersive Artwork until the next tap, or nothing. Stored by name.
+ */
+enum class MusicCoverTap {
+    FULLSCREEN,
+    IMMERSIVE,
+    NOTHING,
+}
+
+/**
+ * How the full music player draws its buttons; the rest of the player looks the same in each. Modern is the
+ * split or pill transport over the button row. Classic puts shuffle and repeat beside plain previous and next
+ * around a round play button, over the other buttons as plain icons. Vintage shows large plain
+ * previous, play and next. Stored by name.
+ */
+enum class MusicButtonStyle {
+    MODERN,
+    CLASSIC,
+    VINTAGE,
 }
 
 /** What holding the mini player does. Stored by name. */
@@ -5829,6 +6731,27 @@ enum class LyricsBackgroundStyle {
     }
 }
 
+/** How Immersive Artwork draws a still cover. Stored by name. */
+enum class LyricsBackdrop {
+    HIDE_ART,
+    DIM_ART,
+    ;
+
+    companion object {
+        fun fromStored(stored: String?): LyricsBackdrop = entries.firstOrNull { it.name == stored } ?: HIDE_ART
+    }
+}
+
+enum class ImmersiveArtworkLook {
+    FILL,
+    WHOLE_COVER,
+    ;
+
+    companion object {
+        fun fromStored(stored: String?): ImmersiveArtworkLook = entries.firstOrNull { it.name == stored } ?: FILL
+    }
+}
+
 enum class MusicPlayerBackgroundStyle {
     BLUR_GRADIENT,
     BLUR,
@@ -5847,6 +6770,29 @@ enum class SpeedSwipeSide {
     OFF,
     LEFT,
     RIGHT,
+}
+
+/** What tapping the background audio bar opens (#2289). */
+enum class AudioBarTap {
+    /** The full player, still sound only: every screen of the player, and no video decoded. */
+    SOUND_ONLY_PLAYER,
+
+    /** A card over the app with the transport and the player's panels inline; a swipe up still opens the player. */
+    CONTROL_CARD,
+
+    /** The full player with video back on, as before. */
+    VIDEO,
+    ;
+
+    companion object {
+        fun fromStored(stored: String?): AudioBarTap = entries.firstOrNull { it.name == stored } ?: SOUND_ONLY_PLAYER
+    }
+}
+
+/** How a double-tap seek shows on the video: the tinted side zone, or a compact pill (#2254). */
+enum class SeekIndicatorStyle {
+    DOME,
+    PILL,
 }
 
 /** How much one step of a speed swipe changes the speed by. */
@@ -6024,6 +6970,12 @@ enum class PlayerRelatedCardStyle {
     FULL_WIDTH,
 }
 
+/** How a feed's single phone column draws its cards: inset with rounded corners, or full width without. */
+enum class VideoCardStyle {
+    ROUNDED,
+    FULL_WIDTH,
+}
+
 /** When the bottom bar names its tabs under their icons. */
 enum class NavBarLabels {
     ALWAYS,
@@ -6103,3 +7055,9 @@ enum class SharedLinkAction {
 const val LYRICS_ALIGN_LEFT = "left"
 const val LYRICS_ALIGN_CENTER = "center"
 const val LYRICS_ALIGN_RIGHT = "right"
+
+/** Which followed channels fill the notification inbox. */
+enum class InboxSource {
+    ALL,
+    BELLED,
+}

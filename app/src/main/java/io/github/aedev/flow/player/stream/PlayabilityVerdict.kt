@@ -6,9 +6,13 @@ import java.io.IOException
 private val StatusPattern = Regex("""status=(\w+)""")
 private val BotWallReason = Regex("""not a bot|confirm you.re""", RegexOption.IGNORE_CASE)
 private val RegionReason = Regex("""in your (country|region)""", RegexOption.IGNORE_CASE)
+private val RemovalReason = Regex("""has been removed|removed following|no longer available""", RegexOption.IGNORE_CASE)
 private val RateLimitReason = Regex("""try again later""", RegexOption.IGNORE_CASE)
 private val MembersOrPaidReason =
-    Regex("""members-only|join this channel|requires payment|premium members""", RegexOption.IGNORE_CASE)
+    Regex(
+        """members-only|join this (youtube )?channel|channel's members|requires payment|premium members""",
+        RegexOption.IGNORE_CASE,
+    )
 private const val HAS_DETAILS = "details=yes"
 private val LastingBlocks = setOf(PlaybackBlock.REGION, PlaybackBlock.MEMBERS_OR_PAID, PlaybackBlock.LOGIN_REQUIRED)
 
@@ -17,6 +21,8 @@ private val NotAskedReason = Regex("""demoted|no visitorData|PoToken unavailable
 
 // A client that never answered cannot contradict a wall the others reported.
 private val NoAnswerReason = Regex("""timeout or null response|exception=""")
+
+private val LabelServingClients = listOf("WEB", "MWEB", "TV_TIZEN")
 
 /** Why YouTube refused a video to this viewer, when the refusal is about the viewer and not the video. */
 enum class PlaybackBlock {
@@ -39,15 +45,63 @@ enum class PlaybackBlock {
     MEMBERS_OR_PAID,
 }
 
+/** What YouTube's own refusal says about a video, one kind per reason it gives. */
+enum class RefusalKind {
+    PRIVATE,
+    AGE_RESTRICTED,
+    MEMBERS_ONLY,
+    PAID,
+    MUSIC_PREMIUM,
+    ACCOUNT_TERMINATED,
+    COPYRIGHT_REMOVED,
+    UPLOADER_REMOVED,
+    POLICY_REMOVED,
+    RECORDING_UNAVAILABLE,
+    UNAVAILABLE,
+}
+
+/** YouTube's refusal of one video: its [kind], and for a copyright removal who asked for it. */
+data class YouTubeRefusal(
+    val kind: RefusalKind,
+    val claimant: String? = null,
+)
+
 /** A failed extraction whose [block] explains it better than a generic error. */
 class PlaybackBlockedException(
     val block: PlaybackBlock,
+    val refusal: YouTubeRefusal? = null,
 ) : Exception("YouTube refused playback: $block")
 
 /** Every client said the video itself is gone, so retrying it can only fail the same way. */
 class VideoUnavailableException(
     videoId: String,
+    val refusal: YouTubeRefusal? = null,
 ) : IOException("$videoId is unavailable on every client")
+
+// Most specific first: when one client says "Video unavailable" and another names a copyright claim, the claim wins.
+private val RefusalPatterns: List<Pair<RefusalKind, Regex>> =
+    listOf(
+        RefusalKind.ACCOUNT_TERMINATED to Regex("""account associated with this video has been terminated""", RegexOption.IGNORE_CASE),
+        RefusalKind.COPYRIGHT_REMOVED to Regex("""copyright""", RegexOption.IGNORE_CASE),
+        RefusalKind.UPLOADER_REMOVED to Regex("""removed by the uploader""", RegexOption.IGNORE_CASE),
+        RefusalKind.POLICY_REMOVED to Regex("""removed for violating""", RegexOption.IGNORE_CASE),
+        RefusalKind.PRIVATE to Regex("""private video|video is private""", RegexOption.IGNORE_CASE),
+        RefusalKind.AGE_RESTRICTED to Regex("""confirm your age|inappropriate for some users|age-restricted""", RegexOption.IGNORE_CASE),
+        RefusalKind.MUSIC_PREMIUM to Regex("""music premium""", RegexOption.IGNORE_CASE),
+        RefusalKind.PAID to Regex("""requires payment|rent this|purchase""", RegexOption.IGNORE_CASE),
+        RefusalKind.MEMBERS_ONLY to Regex("""members-only|join this (youtube )?channel|channel's members""", RegexOption.IGNORE_CASE),
+        RefusalKind.RECORDING_UNAVAILABLE to Regex("""live stream recording is not available""", RegexOption.IGNORE_CASE),
+        RefusalKind.UNAVAILABLE to Regex("""video (is )?unavailable""", RegexOption.IGNORE_CASE),
+    )
+
+// YouTube's own status names the gate in every language; the reason text is the fallback.
+private val RefusalStatuses =
+    mapOf(
+        "AGE_CHECK_REQUIRED" to RefusalKind.AGE_RESTRICTED,
+        "AGE_VERIFICATION_REQUIRED" to RefusalKind.AGE_RESTRICTED,
+        "CONTENT_CHECK_REQUIRED" to RefusalKind.AGE_RESTRICTED,
+    )
+private val CopyrightClaimant = Regex("""copyright removal request by (.+?)(?:, (?:subreason|messages)=|, details=yes|$)""")
 
 /**
  * Whether a failed extraction means the video itself is gone (removed), as opposed to a failure
@@ -70,13 +124,43 @@ internal object PlayabilityVerdict {
         hasVideoDetails: Boolean,
     ): String {
         val reason = status.reason
-        if (isBotWall(reason)) return "BOT_WALL, reason=$reason"
+        val walled = isBotWall(reason) || isBotWall(status.subreason) || status.messages.orEmpty().any(::isBotWall)
+        if (walled) return "BOT_WALL, reason=$reason"
         return buildString {
             append("status=${status.status}, reason=$reason")
             status.subreason?.let { append(", subreason=$it") }
+            status.messages
+                ?.filter { it.isNotBlank() }
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { append(", messages=${it.joinToString(" ")}") }
             if (hasVideoDetails) append(", $HAS_DETAILS")
         }
     }
+
+    /**
+     * Whether the video may have been re-released under another id (#2306): every client that
+     * answered refused it as plainly unplayable, at least one still describing it, and none named a
+     * wall, a country, a membership, a sign-in or a specific removal. YouTube Music then knows the
+     * new id; youtube.com never says.
+     */
+    fun mayHaveMoved(failureReasons: List<String>): Boolean {
+        if (failureReasons.any { "BOT_WALL" in it || NoAnswerReason.containsMatchIn(it) }) return false
+        val answered = failureReasons.filterNot { NotAskedReason.containsMatchIn(it) }
+        if (answered.isEmpty() || !answered.all(StatusPattern::containsMatchIn)) return false
+        if (block(failureReasons) != null) return false
+        val kind = refusalOf(failureReasons)?.kind
+        if (kind != null && kind != RefusalKind.UNAVAILABLE) return false
+        return answered.any { StatusPattern.find(it)?.groupValues?.get(1) == "UNPLAYABLE" && HAS_DETAILS in it }
+    }
+
+    /**
+     * Whether a web or TV client, which serves the label and kids videos the app clients refuse,
+     * answered too. Without one a plain UNPLAYABLE may still be one of those, so it cannot be skipped.
+     */
+    fun labelSafeRefusal(failureReasons: List<String>): Boolean =
+        failureReasons.any { reason ->
+            !NotAskedReason.containsMatchIn(reason) && LabelServingClients.any { reason.startsWith("$it:") }
+        }
 
     private fun saysGone(reason: String): Boolean =
         when (StatusPattern.find(reason)?.groupValues?.get(1)) {
@@ -88,6 +172,7 @@ internal object PlayabilityVerdict {
     private fun viewerBlock(reason: String): PlaybackBlock? =
         when {
             !StatusPattern.containsMatchIn(reason) -> null
+            RemovalReason.containsMatchIn(reason) -> null
             RegionReason.containsMatchIn(reason) -> PlaybackBlock.REGION
             RateLimitReason.containsMatchIn(reason) -> PlaybackBlock.RATE_LIMITED
             MembersOrPaidReason.containsMatchIn(reason) -> PlaybackBlock.MEMBERS_OR_PAID
@@ -125,6 +210,23 @@ internal object PlayabilityVerdict {
         return answered.isNotEmpty() && answered.all { "BOT_WALL" in it }
     }
 
+    /**
+     * A bot wall explains the failure: every client that answered was walled, or some were and the rest
+     * only asked for a sign-in without naming why. Flow has no sign-in, so the wall is the likelier cause
+     * there, and calling it an account requirement hid the session reset and the video itself (#2188).
+     * A named refusal (age, privacy, removal, country, membership) is never a wall.
+     */
+    fun wallExplains(failureReasons: List<String>): Boolean {
+        if (everyClientWalled(failureReasons)) return true
+        val anyWalled = failureReasons.any { "BOT_WALL" in it }
+        return anyWalled &&
+            failureReasons.any(::asksForSignIn) &&
+            failureReasons.none { viewerBlock(it) != null } &&
+            refusalOf(failureReasons) == null
+    }
+
+    private fun asksForSignIn(reason: String): Boolean = StatusPattern.find(reason)?.groupValues?.get(1) == "LOGIN_REQUIRED"
+
     /** Extraction runs in en-US, so the reason is English; "confirm your age" is not a bot wall. */
     fun isBotWall(reason: String?): Boolean = reason != null && BotWallReason.containsMatchIn(reason)
 
@@ -134,15 +236,42 @@ internal object PlayabilityVerdict {
         freshVisitorWalled: Boolean = false,
     ): PlaybackBlock? =
         when {
-            everyClientWalled(failureReasons) -> {
+            wallExplains(failureReasons) -> {
                 if (freshVisitorWalled) PlaybackBlock.NETWORK_WALL else PlaybackBlock.BOT_WALL
             }
 
             else -> {
                 failureReasons.firstNotNullOfOrNull(::viewerBlock)
-                    ?: PlaybackBlock.LOGIN_REQUIRED.takeIf {
-                        failureReasons.any { StatusPattern.find(it)?.groupValues?.get(1) == "LOGIN_REQUIRED" }
-                    }
+                    ?: PlaybackBlock.LOGIN_REQUIRED.takeIf { failureReasons.any(::asksForSignIn) }
             }
         }
+
+    /**
+     * What YouTube said about the video in its own words, read from every client that answered;
+     * the most specific reason any of them gave wins. Bot walls and timeouts say nothing about it.
+     */
+    fun refusalOf(failureReasons: List<String>): YouTubeRefusal? {
+        val answered =
+            failureReasons.filter {
+                StatusPattern.containsMatchIn(it) && !NotAskedReason.containsMatchIn(it) && !NoAnswerReason.containsMatchIn(it)
+            }
+        val kind =
+            answered.firstNotNullOfOrNull { RefusalStatuses[StatusPattern.find(it)?.groupValues?.get(1)] }
+                ?: RefusalPatterns.firstOrNull { (_, pattern) -> answered.any(pattern::containsMatchIn) }?.first
+                ?: return null
+        val claimant =
+            if (kind == RefusalKind.COPYRIGHT_REMOVED) {
+                answered.firstNotNullOfOrNull {
+                    CopyrightClaimant
+                        .find(it)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.trim()
+                        ?.takeIf(String::isNotEmpty)
+                }
+            } else {
+                null
+            }
+        return YouTubeRefusal(kind, claimant)
+    }
 }

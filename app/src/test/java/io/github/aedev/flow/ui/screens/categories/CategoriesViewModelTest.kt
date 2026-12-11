@@ -2,6 +2,8 @@ package io.github.aedev.flow.ui.screens.categories
 
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
+import io.github.aedev.flow.data.contentfilter.MembersOnlyFilter
+import io.github.aedev.flow.data.local.ExploreStartCategory
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.repository.YouTubeRepository
 import io.github.aedev.flow.innertube.YouTube
@@ -11,12 +13,14 @@ import io.github.aedev.flow.innertube.pages.explore.ExploreSectionKind
 import io.github.aedev.flow.innertube.pages.explore.MusicVideoChart
 import io.github.aedev.flow.innertube.pages.renderer.FeedShelf
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
@@ -38,11 +42,14 @@ class CategoriesViewModelTest {
         mockk(relaxed = true) {
             every { categoriesIsListView } returns flowOf(false)
             every { trendingRegion } returns flowOf("US")
+            every { exploreStartCategory } returns flowOf(ExploreStartCategory.LAST)
+            every { exploreLastCategory } returns flowOf(null)
         }
 
     private val repository: YouTubeRepository = mockk(relaxed = true)
 
-    private fun viewModel() = CategoriesViewModel(repository, preferences, context)
+    private fun viewModel() =
+        CategoriesViewModel(repository, preferences, context, MembersOnlyFilter(flowOf(false), CoroutineScope(Dispatchers.Unconfined)))
 
     @Before
     fun setUp() {
@@ -70,6 +77,56 @@ class CategoriesViewModelTest {
 
             assertThat(state.selected).isEqualTo(CATEGORY_TABS.first().destination)
             assertThat(state.isLoading).isTrue()
+        }
+
+    @Test
+    fun `a cold start fetches only the category visited last`() =
+        runTest(testDispatcher) {
+            every { preferences.exploreLastCategory } returns flowOf(ExploreDestination.SPORTS.name)
+
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            assertThat(viewModel.uiState.value.selected).isEqualTo(ExploreDestination.SPORTS)
+            verify(exactly = 1) { YouTube.exploreDestination(ExploreDestination.SPORTS.browseId, any()) }
+            verify(exactly = 0) { YouTube.exploreDestination(ExploreDestination.LIVE.browseId, any()) }
+        }
+
+    @Test
+    fun `a chosen start category wins over the last one`() =
+        runTest(testDispatcher) {
+            every { preferences.exploreStartCategory } returns flowOf(ExploreStartCategory.NEWS)
+            every { preferences.exploreLastCategory } returns flowOf(ExploreDestination.SPORTS.name)
+
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            assertThat(viewModel.uiState.value.selected).isEqualTo(ExploreDestination.NEWS)
+        }
+
+    @Test
+    fun `a tab tapped before the start category is read is kept`() =
+        runTest(testDispatcher) {
+            every { preferences.exploreLastCategory } returns flowOf(ExploreDestination.SPORTS.name)
+            val viewModel = viewModel()
+
+            viewModel.select(ExploreDestination.MUSIC)
+            advanceUntilIdle()
+
+            assertThat(viewModel.uiState.value.selected).isEqualTo(ExploreDestination.MUSIC)
+            verify(exactly = 0) { YouTube.exploreDestination(ExploreDestination.SPORTS.browseId, any()) }
+        }
+
+    @Test
+    fun `selecting a tab remembers it as the last category`() =
+        runTest(testDispatcher) {
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            viewModel.select(ExploreDestination.GAMING)
+            advanceUntilIdle()
+
+            coVerify { preferences.setExploreLastCategory(ExploreDestination.GAMING.name) }
         }
 
     @Test
@@ -221,6 +278,26 @@ class CategoriesViewModelTest {
             verify(exactly = 1) { YouTube.exploreDestination(ExploreDestination.LIVE.browseId, any()) }
             assertThat(viewModel.uiState.value.shelves).hasSize(1)
             assertThat(viewModel.uiState.value.isLoading).isFalse()
+        }
+
+    @Test
+    fun `a neighbour seen mid-swipe shows its cached page without fetching`() =
+        runTest(testDispatcher) {
+            every { YouTube.exploreDestination(any(), any()) } returns flowOf(pageOf("Live now"))
+            every { preferences.shortsContentEnabled } returns flowOf(true)
+            val viewModel = viewModel()
+            advanceUntilIdle()
+            viewModel.select(ExploreDestination.SPORTS)
+            advanceUntilIdle()
+
+            val live = viewModel.preview(ExploreDestination.LIVE)
+            val fashion = viewModel.preview(ExploreDestination.FASHION)
+
+            assertThat(live.shelves.mapNotNull(FeedShelf::title)).containsExactly("Live now")
+            assertThat(live.isLoading).isFalse()
+            assertThat(fashion.isLoading).isTrue()
+            verify(exactly = 0) { YouTube.exploreDestination(ExploreDestination.FASHION.browseId, any()) }
+            assertThat(viewModel.uiState.value.selected).isEqualTo(ExploreDestination.SPORTS)
         }
 
     @Test

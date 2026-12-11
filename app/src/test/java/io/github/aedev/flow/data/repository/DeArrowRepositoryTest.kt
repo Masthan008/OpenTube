@@ -1,9 +1,12 @@
 package io.github.aedev.flow.data.repository
 
 import com.google.common.truth.Truth.assertThat
+import io.github.aedev.flow.data.model.DeArrowContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -88,6 +91,22 @@ class DeArrowRepositoryTest {
         }
 
     @Test
+    fun `a card flung away before the answer still gets it cached`() =
+        runBlocking {
+            val gate = CountDownLatch(1)
+            val deArrow = repository(gate) { 404 to """{"titles":[],"thumbnails":[],"randomTime":0.4}""" }
+
+            val card = launch(Dispatchers.IO) { deArrow.branding("abc123def45") }
+            while (requests.get() == 0) Thread.sleep(5)
+            card.cancelAndJoin()
+            gate.countDown()
+            while (!deArrow.isCached("abc123def45")) Thread.sleep(5)
+            deArrow.branding("abc123def45")
+
+            assertThat(requests.get()).isEqualTo(1)
+        }
+
+    @Test
     fun `a network failure is asked again next time`() =
         runBlocking {
             val deArrow = repository { -1 to "" }
@@ -109,17 +128,67 @@ class DeArrowRepositoryTest {
         }
 
     @Test
-    fun `an answer expires after the ttl`() =
+    fun `an answer inside the ttl is not asked again`() =
         runBlocking {
-            val deArrow = repository { 200 to """{"titles":[],"thumbnails":[]}""" }
+            val deArrow = repository { 200 to titled("t") }
 
             deArrow.branding("abc123def45")
-            nowMs += DeArrowRepository.TTL_MS + 1
-            assertThat(deArrow.cached("abc123def45")).isNull()
+            nowMs += DeArrowRepository.TTL_MS - 60_000
+            deArrow.branding("abc123def45")
+
+            assertThat(deArrow.isStale("abc123def45")).isFalse()
+            assertThat(requests.get()).isEqualTo(1)
+        }
+
+    @Test
+    fun `a stale answer shows at once and is asked again once`() =
+        runBlocking {
+            var title = "old"
+            val deArrow = repository { 200 to titled(title) }
+
+            deArrow.branding("abc123def45")
+            nowMs += DeArrowRepository.TTL_MS + 60_000
+            title = "new"
+
+            assertThat(titleOf(deArrow.cached("abc123def45"))).isEqualTo("old")
+            assertThat(deArrow.isStale("abc123def45")).isTrue()
+            assertThat(titleOf(deArrow.branding("abc123def45"))).isEqualTo("new")
+            assertThat(deArrow.isStale("abc123def45")).isFalse()
+            deArrow.branding("abc123def45")
+            assertThat(requests.get()).isEqualTo(2)
+        }
+
+    @Test
+    fun `a stale answer is kept when asking again fails`() =
+        runBlocking {
+            var offline = false
+            val deArrow = repository { if (offline) -1 to "" else 200 to titled("old") }
+
+            deArrow.branding("abc123def45")
+            nowMs += DeArrowRepository.TTL_MS + 60_000
+            offline = true
+
+            assertThat(titleOf(deArrow.branding("abc123def45"))).isEqualTo("old")
+            assertThat(titleOf(deArrow.cached("abc123def45"))).isEqualTo("old")
+        }
+
+    @Test
+    fun `an answer is dropped after a day`() =
+        runBlocking {
+            val deArrow = repository { 200 to titled("t") }
+
+            deArrow.branding("abc123def45")
+            nowMs += DeArrowRepository.STALE_MS
+            assertThat(deArrow.isCached("abc123def45")).isFalse()
+            assertThat(deArrow.isStale("abc123def45")).isFalse()
             deArrow.branding("abc123def45")
 
             assertThat(requests.get()).isEqualTo(2)
         }
+
+    private fun titleOf(content: DeArrowContent?) = content?.titles?.single()?.title
+
+    private fun titled(title: String) = """{"titles":[{"title":"$title","votes":1,"locked":false,"original":false}],"thumbnails":[]}"""
 
     @Test
     fun `unknown fields are ignored and broken bodies parse to nothing`() {

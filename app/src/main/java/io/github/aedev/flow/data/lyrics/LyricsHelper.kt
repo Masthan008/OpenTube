@@ -12,6 +12,7 @@ import io.github.aedev.flow.data.lyrics.LyricsChecks.hasReasonableTimestamps
 import io.github.aedev.flow.data.lyrics.LyricsChecks.hasWordSync
 import io.github.aedev.flow.data.lyrics.LyricsChecks.normalizeEntries
 import io.github.aedev.flow.data.lyrics.LyricsChecks.stripWordTimings
+import io.github.aedev.flow.data.music.match.SongMatching
 import io.github.aedev.flow.di.MetadataClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -80,7 +81,10 @@ class LyricsHelper
         private val providerCooldowns = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
         private val unverifiedCleared =
-            ioScope.async(start = CoroutineStart.LAZY) { LyricsCacheManager.recheckUnverifiedOnce(context, LyricsChecks::hasWordSync) }
+            ioScope.async(start = CoroutineStart.LAZY) {
+                LyricsCacheManager.recheckUnverifiedOnce(context, LyricsChecks::hasWordSync)
+                LyricsCacheManager.recheckWordSyncedOnce(context, LyricsChecks::hasWordSync)
+            }
 
         // What each running song's run shows now, so a caller joining late still gets it.
         private val runAnswers = MutableStateFlow<Map<String, LyricsAnswer>>(emptyMap())
@@ -191,7 +195,9 @@ class LyricsHelper
 
                 hasWordSync(saved) -> {
                     cache[videoId] = saved
-                    return saved to DISK_CACHE_NAME
+                    if (!LyricsCacheManager.isUnverified(targetContext, videoId)) return saved to DISK_CACHE_NAME
+                    Log.d(TAG, "Word-synced copy saved by an older version; looking again")
+                    savedCopy = LyricsAnswer(LyricsKind.WORD, saved, DISK_CACHE_NAME)
                 }
 
                 else -> {
@@ -210,7 +216,7 @@ class LyricsHelper
                 return null
             }
 
-            val cleanedTitle = LyricsMatching.cleanTitle(title)
+            val cleanedTitle = SongMatching.cleanTitle(title)
             Log.d(TAG, "Querying providers: cleanedTitle=\"$cleanedTitle\", artist=\"$artist\"")
 
             val orderString = playerPreferences.lyricsProviderOrder.first()
@@ -372,7 +378,7 @@ class LyricsHelper
             album: String? = null,
             onCandidate: suspend (LyricsCandidate) -> Unit,
         ) {
-            val cleanedTitle = LyricsMatching.cleanTitle(title)
+            val cleanedTitle = SongMatching.cleanTitle(title)
             val orderString = playerPreferences.lyricsProviderOrder.first()
             val enabledStates = playerPreferences.allLyricsProviderEnabledStates().first()
             val orderedProviders =

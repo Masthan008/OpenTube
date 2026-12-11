@@ -46,6 +46,7 @@ import io.github.aedev.flow.player.stream.VideoCodecUtils
 import io.github.aedev.flow.ui.components.layout.navigation.LocalMediaNavigator
 import io.github.aedev.flow.ui.components.settings.SettingsDestination
 import io.github.aedev.flow.ui.components.settings.SettingsTarget
+import io.github.aedev.flow.ui.components.shared.card.rememberKnownCardTitle
 import io.github.aedev.flow.ui.components.shared.quickactions.QuickActionsDefaults
 import io.github.aedev.flow.ui.components.shared.quickactions.QuickActionsHeader
 
@@ -53,6 +54,7 @@ private val SectionGap = 12.dp
 private const val VIDEO_COLUMNS = 3
 private const val AUDIO_COLUMNS = 2
 private val VideoLocationSetting = SettingsTarget(SettingsDestination.DOWNLOADS, highlight = "downloads.video_location")
+private val MusicLocationSetting = SettingsTarget(SettingsDestination.DOWNLOADS, highlight = "downloads.music_location")
 
 /**
  * The Classic download menu: every resolution as a tile, the codecs the chosen one comes in, the
@@ -102,10 +104,14 @@ fun MediaDownloadSheet(
         mutableStateOf(defaultDownloadSubtitle(subtitleOptions, lastSubtitleLanguage))
     }
 
+    val smoothItags by rememberSmoothItags(remember(qualities) { qualities.flatMap { it.formats } })
     val quality =
         qualities.firstOrNull { it.height == chosenHeight }
             ?: defaultQuality?.let { DownloadSheetChoices.preselect(qualities, it.height) }
-    val option = quality?.let { DownloadSheetChoices.option(it, chosenOption, preferredCodec) }
+    val option =
+        quality?.let { q ->
+            DownloadSheetChoices.option(q, chosenOption, preferredCodec) { smoothItags.playsSmoothly(q.format(it)) }
+        }
     val audioOnly = chosenAudio ?: audioStreams.firstOrNull().takeIf { qualities.isEmpty() }
     val format = if (quality != null && option != null) quality.format(option) else null
     val hdrLabel = stringResource(R.string.download_quality_hdr)
@@ -160,10 +166,11 @@ fun MediaDownloadSheet(
         DownloadSheetHeader(
             video = video,
             showVideo = slot == null,
+            audio = audioOnly != null,
             onChangeFolder = {
                 sheet.hideThen {
                     onDismiss()
-                    navigator.openSettings(VideoLocationSetting)
+                    navigator.openSettings(if (audioOnly != null) MusicLocationSetting else VideoLocationSetting)
                 }
             },
         )
@@ -182,16 +189,16 @@ fun MediaDownloadSheet(
 
         if (qualities.isNotEmpty()) {
             FlowSectionHeader(text = stringResource(R.string.video))
+            val stutters = stringResource(R.string.download_may_stutter)
             DownloadTileGrid(items = qualities, columns = VIDEO_COLUMNS) { item, modifier ->
-                val tileOption = DownloadSheetChoices.option(item, option, preferredCodec)
+                val tileOption = DownloadSheetChoices.option(item, option, preferredCodec) { smoothItags.playsSmoothly(item.format(it)) }
+                val size = tileOption?.let { approxDownloadSizeLabel(streamSizes[VideoCodecUtils.streamSizeKey(item.height, it.codecKey)]) }
                 DownloadChoiceTile(
                     title = VideoCodecUtils.qualityLabelWithFrameRate(item.height, item.fps),
                     detail =
-                        tileOption?.let {
-                            approxDownloadSizeLabel(
-                                streamSizes[VideoCodecUtils.streamSizeKey(item.height, it.codecKey)],
-                            )
-                        },
+                        listOfNotNull(size, stutters.takeIf { item.formats.none { smoothItags.playsSmoothly(it) } })
+                            .joinToString(separator)
+                            .ifEmpty { null },
                     badge = resolutionBadge(item.height)?.let { stringResource(it) },
                     checked = audioOnly == null && item == quality,
                     onClick = {
@@ -355,10 +362,11 @@ private fun audioTileDetail(stream: Format): String? {
 private fun DownloadSheetHeader(
     video: Video,
     showVideo: Boolean,
+    audio: Boolean,
     onChangeFolder: () -> Unit,
 ) {
     val context = LocalContext.current
-    val folder by produceState<DownloadSaveFolder?>(null) { value = DownloadLauncher.videoSaveFolder(context) }
+    val folder by produceState<DownloadSaveFolder?>(null, audio) { value = DownloadLauncher.saveFolder(context, audio) }
     if (!showVideo && folder == null) return
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -370,7 +378,7 @@ private fun DownloadSheetHeader(
     ) {
         Column(modifier = Modifier.padding(top = SectionGap, bottom = 4.dp)) {
             if (showVideo) {
-                QuickActionsHeader(title = video.title, subtitle = video.channelName) {
+                QuickActionsHeader(title = rememberKnownCardTitle(video), subtitle = video.channelName) {
                     MediaThumbnail(
                         videoId = video.id,
                         thumbnailUrl = video.thumbnailUrl,

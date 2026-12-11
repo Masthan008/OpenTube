@@ -36,6 +36,7 @@ import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.ui.components.shared.DurationBadge
 import io.github.aedev.flow.ui.components.shared.MediaIconBadge
 import io.github.aedev.flow.ui.components.shared.VideoThumbnailImage
+import io.github.aedev.flow.ui.components.shared.card.rememberCardTitle
 import io.github.aedev.flow.ui.components.shared.feedStripCardWidth
 import io.github.aedev.flow.ui.components.shared.focusLift
 import io.github.aedev.flow.ui.components.shared.onMenuKey
@@ -47,7 +48,7 @@ internal val LibraryShelfArtworkHeight = LibraryShelfCardWidth * 9f / 16f
 internal fun libraryShelfCardWidth(availableWidth: Dp): Dp = feedStripCardWidth(availableWidth, LibraryShelfCardWidth)
 
 @Composable
-internal fun LibraryVideoCard(
+internal fun LibraryShelfVideoCard(
     video: Video,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -90,7 +91,7 @@ internal fun LibraryVideoCard(
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = video.title,
+                text = rememberCardTitle(video),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,

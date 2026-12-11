@@ -17,6 +17,8 @@ internal data class SubscriptionPlayerLookup(
     val enriched: Video?,
     /** YouTube refuses the video to this viewer for their country or a membership (#1443). */
     val refusedToViewer: Boolean,
+    /** A live stream, on air, ended or still to start. */
+    val isStream: Boolean = false,
 )
 
 /**
@@ -34,12 +36,12 @@ internal suspend fun fetchSubscriptionPlayerMetadata(
     withTimeoutOrNull(timeoutMs) {
         val response =
             YouTube.player(video.id, client = YouTubeClient.ANDROID, localeOverride = YouTubeLocale.EXTRACTION).getOrNull()
-                ?: YouTube.player(video.id, client = YouTubeClient.MOBILE, localeOverride = YouTubeLocale.EXTRACTION).getOrNull()
                 ?: return@withTimeoutOrNull null
         SubscriptionPlayerLookup(
             videoId = video.id,
             enriched = enrichedRow(video, response),
             refusedToViewer = PlayabilityVerdict.refusesViewer(response.playabilityStatus, response.videoDetails != null),
+            isStream = response.videoDetails?.isLiveContent == true,
         )
     }
 
@@ -59,12 +61,13 @@ private fun enrichedRow(
             ?.toLongOrNull()
             ?.times(1000L)
             ?.takeIf { it > System.currentTimeMillis() }
-    val isUpcoming =
-        scheduledStartMs != null ||
-            response.playabilityStatus.status.equals("LIVE_STREAM_OFFLINE", ignoreCase = true)
-    val isLive = !isUpcoming && (details.isLive == true || details.isLiveContent == true)
+    // An ended stream can also answer LIVE_STREAM_OFFLINE; only a stream still to start says isUpcoming.
+    val isUpcoming = scheduledStartMs != null || details.isUpcoming == true
+    // isLiveContent stays true once a stream has ended; only isLive says it is on air now.
+    val isLive = !isUpcoming && details.isLive == true
+    val streamed = !isUpcoming && !isLive && details.isLiveContent == true
     val duration = details.lengthSeconds.toIntOrNull()?.takeIf { it > 0 } ?: 0
-    if (!isUpcoming && !isLive && duration <= 0) return null
+    if (!isUpcoming && !isLive && !streamed && duration <= 0 && !video.isLive) return null
 
     val bestThumbnail =
         details.thumbnail
@@ -81,13 +84,20 @@ private fun enrichedRow(
         thumbnailUrl = bestThumbnail,
         duration = if (isLive || isUpcoming) 0 else duration,
         viewCount = maxOf(video.viewCount, details.viewCount?.toLongOrNull() ?: 0L),
-        isLive = isLive || (!isUpcoming && video.isLive),
+        isLive = isLive,
         isUpcoming = isUpcoming,
         isScheduledLive = isUpcoming && details.isLiveContent == true,
         timestamp = scheduledStartMs ?: video.timestamp,
-        uploadDate = scheduledStartMs?.let(::premiereDateText) ?: video.uploadDate,
+        uploadDate = scheduledStartMs?.let(::premiereDateText) ?: StreamedUploadDate.markedIf(streamed, video.uploadDate),
     )
 }
+
+/**
+ * Folds the background check's lookup of this row's video into it. That lookup started from a bare
+ * id, so a stream with no start time comes back with no time at all; the row keeps its RSS date then.
+ */
+internal fun Video.withCheckLookup(found: Video): Video =
+    withPlayerMetadata(if (found.isUpcoming && found.timestamp <= 0L) found.copy(timestamp = timestamp) else found)
 
 /** Folds a player lookup into the feed row it was made for, keeping what the lookup left blank. */
 internal fun Video.withPlayerMetadata(enriched: Video): Video =
@@ -98,9 +108,14 @@ internal fun Video.withPlayerMetadata(enriched: Video): Video =
         thumbnailUrl = enriched.thumbnailUrl.takeIf { it.isNotBlank() } ?: thumbnailUrl,
         duration = enriched.duration.takeIf { it > 0 } ?: duration,
         viewCount = maxOf(viewCount, enriched.viewCount),
-        isLive = enriched.isLive || (!enriched.isUpcoming && isLive),
+        isLive = enriched.isLive,
         isUpcoming = enriched.isUpcoming,
         isScheduledLive = enriched.isScheduledLive,
         timestamp = if (enriched.isUpcoming) enriched.timestamp else timestamp,
-        uploadDate = if (enriched.isUpcoming) enriched.uploadDate else uploadDate,
+        uploadDate =
+            when {
+                enriched.isUpcoming -> enriched.uploadDate
+                StreamedUploadDate.isMarked(enriched.uploadDate) -> StreamedUploadDate.marked(uploadDate)
+                else -> uploadDate
+            },
     )

@@ -33,6 +33,20 @@ private class GitHubReleaseHttpException(
     val statusCode: Int,
 ) : IOException("Update check failed: HTTP $statusCode")
 
+/**
+ * Asks GitHub every time, but lets it answer "unchanged": a stored copy is never trusted without
+ * asking, and when the release has not changed its JSON is not downloaded again.
+ */
+private val ALWAYS_REVALIDATE = CacheControl.Builder().maxAge(0, TimeUnit.SECONDS).build()
+
+internal fun releaseRequest(url: String): Request =
+    Request
+        .Builder()
+        .url(url)
+        .header("Accept", GITHUB_JSON)
+        .cacheControl(ALWAYS_REVALIDATE)
+        .build()
+
 /** How the automatic checks space themselves out and which releases they may show. */
 internal object UpdateSchedule {
     val COOLDOWN_MS: Long = TimeUnit.HOURS.toMillis(12)
@@ -54,6 +68,12 @@ internal object UpdateSchedule {
         skippedVersion: String?,
         download: UpdateDownload,
     ): Boolean = version != skippedVersion && (download is UpdateDownload.Idle || download is UpdateDownload.Failed)
+
+    /** With the page turned off at launch, the launch check asks nothing and opens nothing. */
+    suspend fun opensOnLaunch(
+        pageOnLaunch: Boolean,
+        check: suspend () -> Boolean,
+    ): Boolean = pageOnLaunch && check()
 
     /** A launch reuses what this process already learned from GitHub and fetches only when it has asked nothing yet. */
     suspend fun <T> releaseForLaunch(

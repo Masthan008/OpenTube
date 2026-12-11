@@ -1,6 +1,7 @@
 package io.github.aedev.flow.innertube.pages.renderer
 
 import io.github.aedev.flow.data.model.Channel
+import io.github.aedev.flow.data.model.CollectionLabels
 import io.github.aedev.flow.data.model.Playlist
 import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.data.model.VideoCollaborator
@@ -13,10 +14,12 @@ import io.github.aedev.flow.innertube.pages.youtubeText
 import io.github.aedev.flow.utils.ThumbnailUrlResolver
 import kotlinx.serialization.json.JsonObject
 
-private const val LOCKUP_CONTENT_TYPE_COURSE = "LOCKUP_CONTENT_TYPE_COURSE"
+private const val DEFAULT_METADATA_DELIMITER = " • "
 
-// A channel's Home tab lists the reels it collaborated on as plain video lockups of this type.
-private const val LOCKUP_CONTENT_TYPE_SHORT = "LOCKUP_CONTENT_TYPE_SHORT"
+// A playlist page's browse id is the playlist id behind this prefix.
+private const val PLAYLIST_PAGE_BROWSE_PREFIX = "VL"
+
+private const val LOCKUP_CONTENT_TYPE_COURSE = "LOCKUP_CONTENT_TYPE_COURSE"
 
 internal fun JsonObject.toLockupItem(owner: FeedItemOwner): FeedItem? {
     val contentId = this["contentId"].stringOrNull()?.takeIf(String::isNotBlank) ?: return null
@@ -29,11 +32,13 @@ internal fun JsonObject.toLockupItem(owner: FeedItemOwner): FeedItem? {
     val itemOwner = byline?.let { owner.copy(id = it.id, name = it.name, avatarUrl = it.avatarUrl, handle = it.handle) } ?: owner
     val parts = metadata.metadataParts().filterNot { it == byline?.name }
     val badges = lockupBadges()
-    val membersOnly = metadata.membersOnlyBadge()
+    val signals = ContentSignals.of(this)
 
     val contentType = this["contentType"].stringOrNull()
     return when (contentType) {
         "LOCKUP_CONTENT_TYPE_PLAYLIST",
+        "LOCKUP_CONTENT_TYPE_SHOW",
+        "LOCKUP_CONTENT_TYPE_STATION",
         "LOCKUP_CONTENT_TYPE_PODCAST",
         "LOCKUP_CONTENT_TYPE_ALBUM",
         LOCKUP_CONTENT_TYPE_COURSE,
@@ -63,15 +68,15 @@ internal fun JsonObject.toLockupItem(owner: FeedItemOwner): FeedItem? {
 
         "LOCKUP_CONTENT_TYPE_SHORTS" -> {
             FeedItem.ShortItem(
-                lockupVideo(contentId, title, parts, badges, itemOwner, collaborators).copy(isShort = true, duration = 0),
+                lockupVideo(contentId, title, parts, badges, signals, itemOwner, collaborators).copy(isShort = true, duration = 0),
             )
         }
 
         else -> {
             FeedItem.VideoItem(
-                lockupVideo(contentId, title, parts, badges, itemOwner, collaborators).copy(
-                    membersOnlyText = membersOnly,
-                    isShort = contentType == LOCKUP_CONTENT_TYPE_SHORT,
+                lockupVideo(contentId, title, parts, badges, signals, itemOwner, collaborators).copy(
+                    membersOnlyText = signals.membersOnlyLabel,
+                    isShort = signals.isShort,
                 ),
             )
         }
@@ -83,12 +88,17 @@ private fun JsonObject.lockupVideo(
     title: String,
     parts: List<String>,
     badges: List<String>,
+    signals: ContentSignals,
     owner: FeedItemOwner,
     collaborators: List<VideoCollaborator>,
 ): Video {
-    val (viewsText, uploadText, uploadTimestamp) = lockupDateAndViews(parts, YouTube.locale.hl)
+    val hl = YouTube.locale.hl
+    val (viewsText, uploadText, uploadTimestamp) = lockupDateAndViews(parts, hl)
     val duration = badges.firstNotNullOfOrNull(::parseDurationText) ?: 0
-    val isLive = viewsText?.contains("watching", ignoreCase = true) == true || badges.any { it.marksLive() }
+    val isLive =
+        signals.isLive(hl) {
+            viewsText?.contains("watching", ignoreCase = true) == true || badges.any { it.marksLive() }
+        }
     // A stream that has not started carries a badge that is neither a duration nor LIVE ("Upcoming"),
     // and its date row is the scheduled start, already rendered by the server.
     val isUpcoming = !isLive && duration == 0 && badges.any { it.marksUpcoming() }
@@ -145,18 +155,6 @@ private fun List<VideoCollaborator>.bylineOwner(parts: List<String>): FeedItemOw
     return FeedItemOwner(id = lead.channelId, name = name, avatarUrl = lead.thumbnailUrl)
 }
 
-/** Members-only videos carry the badge instead of a view count, which is why their views row is bare. */
-private fun JsonObject?.membersOnlyBadge(): String? {
-    var label: String? = null
-    this?.forEachObject { node ->
-        if (label != null) return@forEachObject
-        val badge = node["badgeViewModel"].objectOrNull() ?: return@forEachObject
-        if (badge["badgeStyle"].stringOrNull() != "BADGE_MEMBERS_ONLY") return@forEachObject
-        label = badge["badgeText"].youtubeText()?.takeIf(String::isNotBlank)
-    }
-    return label
-}
-
 /** The first metadata part that links to a channel, as the owner it names. */
 private fun JsonObject?.lockupByline(): FeedItemOwner? =
     this
@@ -196,12 +194,17 @@ private fun JsonObject?.lockupByline(): FeedItemOwner? =
             FeedItemOwner(id = channelId, name = name, handle = command?.browseHandle())
         }.firstOrNull()
 
-private fun JsonObject?.metadataParts(): List<String> =
+private fun JsonObject?.metadataParts(): List<String> = metadataPartTexts().mapNotNull { it.youtubeText()?.takeIf(String::isNotBlank) }
+
+private fun JsonObject?.contentMetadata(): JsonObject? =
     this
         ?.get("metadata")
         .objectOrNull()
         ?.get("contentMetadataViewModel")
         .objectOrNull()
+
+private fun JsonObject?.metadataPartTexts(): List<JsonObject> =
+    contentMetadata()
         ?.get("metadataRows")
         .arrayOrNull()
         .orEmpty()
@@ -211,14 +214,42 @@ private fun JsonObject?.metadataParts(): List<String> =
                 ?.get("metadataParts")
                 .arrayOrNull()
                 .orEmpty()
-                .mapNotNull {
-                    it
-                        .objectOrNull()
-                        ?.get("text")
-                        .youtubeText()
-                        ?.takeIf(String::isNotBlank)
-                }
+                .mapNotNull { it.objectOrNull()?.get("text").objectOrNull() }
         }
+
+/**
+ * The labels a playlist or Mix lockup prints. Its "View full playlist" part is a link to the
+ * playlist page, which the whole card already opens, so it is left out whatever the language.
+ */
+internal fun JsonObject.lockupCollectionLabels(): CollectionLabels {
+    val metadata = this["metadata"].objectOrNull()?.get("lockupMetadataViewModel").objectOrNull()
+    val parts =
+        metadata
+            .metadataPartTexts()
+            .filterNot { it.linksToPlaylistPage() }
+            .mapNotNull { it.youtubeText()?.takeIf(String::isNotBlank) }
+    val delimiter = metadata.contentMetadata()?.get("delimiter").stringOrNull() ?: DEFAULT_METADATA_DELIMITER
+    return CollectionLabels(
+        badge = lockupBadgeModels().firstNotNullOfOrNull { it["text"].youtubeText()?.takeIf(String::isNotBlank) },
+        byline = parts.firstOrNull(),
+        details = parts.drop(1).joinToString(delimiter).takeIf(String::isNotEmpty),
+    )
+}
+
+private fun JsonObject.linksToPlaylistPage(): Boolean =
+    this["commandRuns"]
+        .arrayOrNull()
+        ?.firstOrNull()
+        .objectOrNull()
+        ?.get("onTap")
+        .objectOrNull()
+        ?.get("innertubeCommand")
+        .objectOrNull()
+        ?.get("browseEndpoint")
+        .objectOrNull()
+        ?.get("browseId")
+        .stringOrNull()
+        ?.startsWith(PLAYLIST_PAGE_BROWSE_PREFIX) == true
 
 private fun JsonObject.thumbnailViewModel(): JsonObject? =
     this["contentImage"]
@@ -237,6 +268,11 @@ private fun JsonObject.lockupThumbnailUrl(): String? = thumbnailViewModel()?.get
 
 /** Duration, "12 videos" and the LIVE marker all arrive as thumbnail badges. */
 private fun JsonObject.lockupBadges(): List<String> =
+    lockupBadgeModels().mapNotNull { model ->
+        model["text"].youtubeText()?.takeIf(String::isNotBlank) ?: model["badgeStyle"].stringOrNull()
+    }
+
+private fun JsonObject.lockupBadgeModels(): List<JsonObject> =
     thumbnailViewModel()
         ?.get("overlays")
         .arrayOrNull()
@@ -256,11 +292,7 @@ private fun JsonObject.lockupBadges(): List<String> =
                         ?.get("badges")
                         .arrayOrNull()
                     ?: return@flatMap emptyList()
-            badges.mapNotNull { badge ->
-                val model = badge.objectOrNull()?.get("thumbnailBadgeViewModel").objectOrNull()
-                model?.get("text").youtubeText()?.takeIf(String::isNotBlank)
-                    ?: model?.get("badgeStyle").stringOrNull()
-            }
+            badges.mapNotNull { it.objectOrNull()?.get("thumbnailBadgeViewModel").objectOrNull() }
         }
 
 private fun String.mentionsSubscribers(): Boolean = contains("subscriber", ignoreCase = true)

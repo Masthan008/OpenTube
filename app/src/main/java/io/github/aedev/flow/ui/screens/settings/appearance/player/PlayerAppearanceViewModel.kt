@@ -9,8 +9,10 @@ import io.github.aedev.flow.data.local.DefaultMiniBarButtons
 import io.github.aedev.flow.data.local.FullscreenSidePanelWidth
 import io.github.aedev.flow.data.local.GestureOverlayStyle
 import io.github.aedev.flow.data.local.IdleProgressBar
+import io.github.aedev.flow.data.local.ImmersiveArtworkLook
 import io.github.aedev.flow.data.local.LYRICS_ALIGN_CENTER
 import io.github.aedev.flow.data.local.LyricsAnimationStyle
+import io.github.aedev.flow.data.local.LyricsBackdrop
 import io.github.aedev.flow.data.local.LyricsBackgroundStyle
 import io.github.aedev.flow.data.local.LyricsGlow
 import io.github.aedev.flow.data.local.MiniBarBackground
@@ -21,15 +23,21 @@ import io.github.aedev.flow.data.local.MiniCoverMotion
 import io.github.aedev.flow.data.local.MiniCoverShape
 import io.github.aedev.flow.data.local.MiniCoverTap
 import io.github.aedev.flow.data.local.MiniLongPress
+import io.github.aedev.flow.data.local.MusicButtonStyle
+import io.github.aedev.flow.data.local.MusicCoverTap
 import io.github.aedev.flow.data.local.MusicPlainControlColors
 import io.github.aedev.flow.data.local.MusicPlayerBackgroundStyle
 import io.github.aedev.flow.data.local.PlayerOverlayPreferences
 import io.github.aedev.flow.data.local.PlayerPreferences
+import io.github.aedev.flow.data.local.PlayerRowButton
 import io.github.aedev.flow.data.local.QueueSwipeAction
 import io.github.aedev.flow.data.local.ScrubPreviewStyle
 import io.github.aedev.flow.data.local.SeekbarPaddingMode
 import io.github.aedev.flow.data.local.ShortsPlayerUiMode
 import io.github.aedev.flow.data.local.SliderStyle
+import io.github.aedev.flow.data.local.defaultPlayerRowButtons
+import io.github.aedev.flow.data.music.artwork.ArtworkLoopQuality
+import io.github.aedev.flow.data.music.artwork.ArtworkSource
 import io.github.aedev.flow.ui.screens.settings.SettingsViewModel
 import javax.inject.Inject
 
@@ -53,11 +61,21 @@ class PlayerAppearanceViewModel
         val hideMusicArtwork = preferences.hideMusicPlayerArtwork.asState(false)
         val followLightTheme = preferences.musicPlayerFollowLightTheme.asState(false)
         val lyricsOnCover = preferences.immersiveLyricsOnCover.asState(false)
+        val lyricsBackdrop = preferences.musicLyricsBackdrop.asState(LyricsBackdrop.HIDE_ART)
+        val immersiveLook = preferences.immersiveArtworkLook.asState(ImmersiveArtworkLook.FILL)
+        val immersiveFullArtwork = preferences.immersiveFullArtwork.asState(false)
+        val lyricLine = preferences.musicPlayerLyricLine.asState(false)
+        val hideTitle = preferences.musicPlayerHideTitle.asState(false)
+        val musicCoverTap = preferences.musicCoverTap.asState(MusicCoverTap.FULLSCREEN)
+        val musicButtonStyle = preferences.musicButtonStyle.asState(MusicButtonStyle.MODERN)
         val artworkControlColors = preferences.musicArtworkControlColors.asState(true)
         val animatedArtwork = preferences.animatedArtwork.asState(false)
         val animatedArtworkWifiOnly = preferences.animatedArtworkWifiOnly.asState(true)
+        val animatedArtworkQuality = preferences.animatedArtworkQuality.asState(ArtworkLoopQuality.AUTO)
+        val animatedArtworkSource = preferences.animatedArtworkSource.asState(ArtworkSource.APPLE_MUSIC)
+        val animatedArtworkCanvasFirst = preferences.animatedArtworkCanvasFirst.asState(false)
         val plainControlColors = preferences.musicPlainControlColors.asState(MusicPlainControlColors.MONOCHROME)
-        val sleepTimerButton = preferences.musicSleepTimerButton.asState(false)
+        val playerButtons = preferences.musicPlayerButtons.asState(defaultPlayerRowButtons(sleepTimerButton = false))
         val miniCoverShape = preferences.miniCoverShape.asState(MiniCoverShape.MORPHING)
         val miniCoverMotion = preferences.miniCoverMotion.asState(MiniCoverMotion.ON_PLAY)
         val miniCoverShapes = preferences.miniCoverShapes.asState(DefaultCoverShapes)
@@ -82,6 +100,7 @@ class PlayerAppearanceViewModel
         val immersiveGlow = preferences.videoAmbientImmersiveEnabled.asState(false)
         val immersiveScrollDim = preferences.videoAmbientImmersiveScrollDim.asState(true)
         val glowInBatterySaver = preferences.videoAmbientGlowInBatterySaver.asState(false)
+        val ambientResponsive = preferences.videoAmbientResponsive.asState(false)
         val videoArtworkColors = preferences.videoArtworkColors.asState(true)
         val groupedQualitySelector = preferences.groupedQualitySelectorEnabled.asState(false)
         val paidPromotionLabel = preferences.paidPromotionLabel.asState(false)
@@ -121,15 +140,35 @@ class PlayerAppearanceViewModel
 
         fun setLyricsOnCover(value: Boolean) = write { preferences.setImmersiveLyricsOnCover(value) }
 
+        fun setLyricsBackdrop(value: LyricsBackdrop) = write { preferences.setMusicLyricsBackdrop(value) }
+
+        fun setImmersiveLook(value: ImmersiveArtworkLook) = write { preferences.setImmersiveArtworkLook(value) }
+
+        fun setImmersiveFullArtwork(value: Boolean) = write { preferences.setImmersiveFullArtwork(value) }
+
+        fun setLyricLine(value: Boolean) = write { preferences.setMusicPlayerLyricLine(value) }
+
+        fun setHideTitle(value: Boolean) = write { preferences.setMusicPlayerHideTitle(value) }
+
+        fun setMusicCoverTap(value: MusicCoverTap) = write { preferences.setMusicCoverTap(value) }
+
+        fun setMusicButtonStyle(value: MusicButtonStyle) = write { preferences.setMusicButtonStyle(value) }
+
         fun setArtworkControlColors(value: Boolean) = write { preferences.setMusicArtworkControlColors(value) }
 
         fun setAnimatedArtwork(value: Boolean) = write { preferences.setAnimatedArtwork(value) }
 
         fun setAnimatedArtworkWifiOnly(value: Boolean) = write { preferences.setAnimatedArtworkWifiOnly(value) }
 
+        fun setAnimatedArtworkQuality(value: ArtworkLoopQuality) = write { preferences.setAnimatedArtworkQuality(value) }
+
+        fun setAnimatedArtworkSource(value: ArtworkSource) = write { preferences.setAnimatedArtworkSource(value) }
+
+        fun setAnimatedArtworkCanvasFirst(value: Boolean) = write { preferences.setAnimatedArtworkCanvasFirst(value) }
+
         fun setPlainControlColors(value: MusicPlainControlColors) = write { preferences.setMusicPlainControlColors(value) }
 
-        fun setSleepTimerButton(value: Boolean) = write { preferences.setMusicSleepTimerButton(value) }
+        fun setPlayerButtons(value: List<PlayerRowButton>) = write { preferences.setMusicPlayerButtons(value) }
 
         fun setMiniCoverShape(value: MiniCoverShape) = write { preferences.setMiniCoverShape(value) }
 
@@ -184,6 +223,8 @@ class PlayerAppearanceViewModel
         fun setImmersiveScrollDim(value: Boolean) = write { preferences.setVideoAmbientImmersiveScrollDim(value) }
 
         fun setGlowInBatterySaver(value: Boolean) = write { preferences.setVideoAmbientGlowInBatterySaver(value) }
+
+        fun setAmbientResponsive(value: Boolean) = write { preferences.setVideoAmbientResponsive(value) }
 
         fun setVideoArtworkColors(value: Boolean) = write { preferences.setVideoArtworkColors(value) }
 

@@ -1,6 +1,7 @@
 package io.github.aedev.flow.ui.components.shared
 
 import android.graphics.Bitmap
+import androidx.collection.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import io.github.aedev.flow.utils.decodeInSrgb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -58,6 +60,7 @@ fun rememberMediaPalette(
                 .Builder(context)
                 .data(thumbnailUrl)
                 .allowHardware(false)
+                .decodeInSrgb()
                 .size(128)
                 .apply { if (cacheOnly) networkCachePolicy(CachePolicy.DISABLED) }
                 .build()
@@ -98,6 +101,41 @@ fun rememberMediaPalette(
     return MediaPalette(base = base, accent = accent, onBase = onBase)
 }
 
+/**
+ * The cover's vivid swatch (its dominant one when it has none), or null until it is known. It reads
+ * [thumbnailUrl] from the image cache only, so pass it once the cover itself has loaded; the swatch is
+ * kept per URL for the process, so a card scrolled back into view does not run the palette again.
+ */
+@Composable
+fun rememberArtworkAccent(thumbnailUrl: String?): Color? {
+    val context = LocalContext.current
+    var accent by remember(thumbnailUrl) { mutableStateOf(thumbnailUrl?.let { artworkAccents[it] }) }
+    LaunchedEffect(thumbnailUrl) {
+        if (thumbnailUrl.isNullOrEmpty() || accent != null) return@LaunchedEffect
+        val request =
+            ImageRequest
+                .Builder(context)
+                .data(thumbnailUrl)
+                .allowHardware(false)
+                .decodeInSrgb()
+                .size(ACCENT_SAMPLE_PX)
+                .networkCachePolicy(CachePolicy.DISABLED)
+                .build()
+        val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return@LaunchedEffect
+        val swatch =
+            withContext(Dispatchers.Default) {
+                val (base, vivid) = artworkSwatches(result.image.toBitmap())
+                vivid ?: base
+            } ?: return@LaunchedEffect
+        artworkAccents.put(thumbnailUrl, swatch)
+        accent = swatch
+    }
+    return accent
+}
+
+private const val ACCENT_SAMPLE_PX = 64
+private val artworkAccents = LruCache<String, Color>(256)
+
 /** The palette of a decoded cover, off the composition, for surfaces with no composition of their own. */
 fun mediaPaletteOf(
     bitmap: Bitmap,
@@ -109,9 +147,17 @@ fun mediaPaletteOf(
     return MediaPalette(base = resolvedBase, accent = accent ?: fallbackAccent, onBase = onBaseFor(resolvedBase))
 }
 
-/** A dark swatch to sit under the content and a vivid one to draw with, either possibly missing. */
+/**
+ * A dark swatch to sit under the content and a vivid one to draw with, either possibly missing. A
+ * bitmap Palette can't scale gives neither, so the theme colours stand in.
+ */
 private fun artworkSwatches(bitmap: Bitmap): Pair<Color?, Color?> {
-    val palette = Palette.from(bitmap).generate()
+    val palette =
+        try {
+            Palette.from(bitmap).generate()
+        } catch (e: IllegalArgumentException) {
+            return null to null
+        }
     val base = palette.darkMutedSwatch ?: palette.darkVibrantSwatch ?: palette.dominantSwatch
     val accent = palette.vibrantSwatch ?: palette.lightVibrantSwatch ?: palette.lightMutedSwatch
     return base?.let { Color(it.rgb) } to accent?.let { Color(it.rgb) }

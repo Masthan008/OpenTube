@@ -6,18 +6,20 @@ import io.github.aedev.flow.data.local.AppFontSelection
 import io.github.aedev.flow.data.local.AppUiModePreferences
 import io.github.aedev.flow.data.local.DEFAULT_NAV_TAB_ORDER
 import io.github.aedev.flow.data.local.DEFAULT_NEW_SETTINGS_HIGHLIGHT
-import io.github.aedev.flow.data.local.DEFAULT_NEW_SETTINGS_HIGHLIGHT_DAYS
+import io.github.aedev.flow.data.local.DEFAULT_NEW_SETTINGS_HIGHLIGHT_HOURS
 import io.github.aedev.flow.data.local.DockLens
 import io.github.aedev.flow.data.local.DockMotion
 import io.github.aedev.flow.data.local.GlassStyle
 import io.github.aedev.flow.data.local.HomeFeedColumns
 import io.github.aedev.flow.data.local.HomeViewMode
+import io.github.aedev.flow.data.local.LoadingAnimation
 import io.github.aedev.flow.data.local.LocalDataManager
 import io.github.aedev.flow.data.local.NavBarLabels
 import io.github.aedev.flow.data.local.NavBarScroll
 import io.github.aedev.flow.data.local.NavBarStyle
 import io.github.aedev.flow.data.local.PageTransitionStyle
 import io.github.aedev.flow.data.local.PlayerPreferences
+import io.github.aedev.flow.data.local.VideoCardStyle
 import io.github.aedev.flow.platform.AppIconController
 import io.github.aedev.flow.platform.AppUiMode
 import io.github.aedev.flow.ui.components.layout.navigation.NavigationVisibility
@@ -60,6 +62,8 @@ class AppearanceViewModel
         val separatePlaylists = preferences.separatePlaylistKinds.asState(false)
         val appLogo = preferences.showAppLogoIcon.asState(true)
         val topBarProfile = preferences.showProfileInTopBar.asState(true)
+        val topBarHideOnScroll = preferences.topBarHideOnScroll.asState(true)
+        val videoCardStyle = preferences.videoCardStyle.asState(VideoCardStyle.ROUNDED)
         val settingsInProfileMenu = preferences.settingsInProfileMenu.asState(false)
         val groupBadges = preferences.showChannelGroupBadges.asState(false)
         val cardLikeButtons = preferences.videoCardActionsEnabled.asState(false)
@@ -77,6 +81,7 @@ class AppearanceViewModel
             ) { home, shorts, music, search, categories ->
                 NavigationVisibility(home = home, shorts = shorts, music = music, search = search, categories = categories)
             }.combine(preferences.downloadsNavigationEnabled) { visibility, downloads -> visibility.copy(downloads = downloads) }
+                .combine(preferences.localMediaNavigationEnabled) { visibility, localMedia -> visibility.copy(localMedia = localMedia) }
                 .asState(NavigationVisibility())
         val hideNavOnScroll = preferences.bottomNavHideOnScroll.asState(true)
         val navLabels = preferences.bottomNavLabels.asState(NavBarLabels.ALWAYS)
@@ -93,6 +98,7 @@ class AppearanceViewModel
         val openingAnimation = preferences.openingAnimation.asState(true)
         val originIslandEnabled = preferences.originIslandEnabled.asState(true)
         val searchShowsNavBar = preferences.searchShowsNavBar.asState(false)
+        val hideTopSearchWithTab = preferences.hideTopSearchWithTab.asState(false)
         val innerPagesShowNavBar = preferences.innerPagesShowNavBar.asState(false)
         val navTabOrder = preferences.navTabOrder.asState(DEFAULT_NAV_TAB_ORDER)
         val defaultNavTabIndex = preferences.defaultNavTabIndex.asState(0)
@@ -113,14 +119,17 @@ class AppearanceViewModel
             }
 
         val skeletonGradient = localDataManager.skeletonGradient.asState(false)
+        val loadingAnimation = localDataManager.loadingAnimation.asState(LoadingAnimation.PULSE)
         val marqueeEnabled = localDataManager.marqueeEnabled.asState(true)
         val classicLoadingIndicator = localDataManager.classicLoadingIndicator.asState(false)
         val haptics = preferences.hapticsEnabled.asState(true)
         val hapticsIgnoreSystem = preferences.hapticsIgnoreSystem.asState(false)
         val newSettingsHighlight = preferences.newSettingsHighlight.asState(DEFAULT_NEW_SETTINGS_HIGHLIGHT)
-        val newSettingsDays = preferences.newSettingsHighlightDays.asState(DEFAULT_NEW_SETTINGS_HIGHLIGHT_DAYS)
+        val newSettingsHours = preferences.newSettingsHighlightHours.asState(DEFAULT_NEW_SETTINGS_HIGHLIGHT_HOURS)
 
         fun setSkeletonGradient(enabled: Boolean) = write { localDataManager.setSkeletonGradient(enabled) }
+
+        fun setLoadingAnimation(animation: LoadingAnimation) = write { localDataManager.setLoadingAnimation(animation) }
 
         fun setMarqueeEnabled(enabled: Boolean) = write { localDataManager.setMarqueeEnabled(enabled) }
 
@@ -132,7 +141,7 @@ class AppearanceViewModel
 
         fun setNewSettingsHighlight(enabled: Boolean) = write { preferences.setNewSettingsHighlight(enabled) }
 
-        fun setNewSettingsDays(days: Int) = write { preferences.setNewSettingsHighlightDays(days) }
+        fun setNewSettingsHours(hours: Int) = write { preferences.setNewSettingsHighlightHours(hours) }
 
         fun setHomeViewMode(mode: HomeViewMode) = write { preferences.setHomeViewMode(mode) }
 
@@ -170,7 +179,13 @@ class AppearanceViewModel
 
         fun setDownloadsTab(enabled: Boolean) = write { preferences.setDownloadsNavigationEnabled(enabled) }
 
+        fun setLocalMediaTab(enabled: Boolean) = write { preferences.setLocalMediaNavigationEnabled(enabled) }
+
         fun setHideNavOnScroll(enabled: Boolean) = write { preferences.setBottomNavHideOnScroll(enabled) }
+
+        fun setTopBarHideOnScroll(enabled: Boolean) = write { preferences.setTopBarHideOnScroll(enabled) }
+
+        fun setVideoCardStyle(style: VideoCardStyle) = write { preferences.setVideoCardStyle(style) }
 
         fun setNavLabels(labels: NavBarLabels) = write { preferences.setBottomNavLabels(labels) }
 
@@ -199,6 +214,8 @@ class AppearanceViewModel
         fun setOriginIslandEnabled(enabled: Boolean) = write { preferences.setOriginIslandEnabled(enabled) }
 
         fun setSearchShowsNavBar(enabled: Boolean) = write { preferences.setSearchShowsNavBar(enabled) }
+
+        fun setHideTopSearchWithTab(enabled: Boolean) = write { preferences.setHideTopSearchWithTab(enabled) }
 
         fun setInnerPagesShowNavBar(enabled: Boolean) = write { preferences.setInnerPagesShowNavBar(enabled) }
 

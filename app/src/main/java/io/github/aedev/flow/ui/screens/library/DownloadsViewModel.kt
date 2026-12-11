@@ -21,6 +21,7 @@ import io.github.aedev.flow.data.video.DownloadedVideo
 import io.github.aedev.flow.data.video.VideoDownloadManager
 import io.github.aedev.flow.data.video.downloader.collection.DownloadedCollections
 import io.github.aedev.flow.data.video.downloader.work.DownloadController
+import io.github.aedev.flow.data.video.downloader.work.failedUpdate
 import io.github.aedev.flow.data.video.storage.DownloadFiles
 import io.github.aedev.flow.data.video.storage.DownloadLocation
 import io.github.aedev.flow.data.video.storage.StorageAccess
@@ -175,6 +176,8 @@ class DownloadsViewModel
                 }
             }
             viewModelScope.launch {
+                val failed = videoDownloadManager.lastFailures().mapValues { (videoId, failure) -> failedUpdate(videoId, 0, failure) }
+                _uiState.update { it.copy(progress = failed + it.progress) }
                 videoDownloadManager.progressUpdates.collect { update ->
                     _uiState.update { state ->
                         state.copy(
@@ -194,7 +197,7 @@ class DownloadsViewModel
                     val folder =
                         videoDownloadManager.resolveDestination(
                             DownloadFileType.VIDEO,
-                            videoDownloadManager.savedLocation(isMusic = false),
+                            videoDownloadManager.savedLocation(isAudio = false),
                         )
                     StatFs(folder.directory.path).availableBytes
                 }.getOrDefault(0L)

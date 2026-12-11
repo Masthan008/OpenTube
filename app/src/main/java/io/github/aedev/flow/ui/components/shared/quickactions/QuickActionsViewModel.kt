@@ -13,6 +13,7 @@ import io.github.aedev.flow.data.engagement.VideoFeedbackUseCase
 import io.github.aedev.flow.data.local.PlaylistRepository
 import io.github.aedev.flow.data.local.entity.DownloadItemStatus
 import io.github.aedev.flow.data.model.Video
+import io.github.aedev.flow.data.model.VideoCollaborator
 import io.github.aedev.flow.data.music.model.MusicTrack
 import io.github.aedev.flow.data.music.video.MusicVideoVersions
 import io.github.aedev.flow.data.repository.YouTubeRepository
@@ -183,10 +184,13 @@ class QuickActionsViewModel
             }
         }
 
-        fun blockChannel(video: Video) {
+        fun blockChannel(
+            video: Video,
+            collaborator: VideoCollaborator? = null,
+        ) {
             viewModelScope.launch {
                 runAction {
-                    val blocked = feedback.blockChannel(video)
+                    val blocked = feedback.blockChannel(video, collaborator)
                     emit(R.string.channel_blocked_toast, blocked.channelName, QuickActionUndo.ChannelBlock(blocked.channelId))
                 }
             }
@@ -195,8 +199,7 @@ class QuickActionsViewModel
         fun markNotInterested(video: Video) {
             viewModelScope.launch {
                 runAction {
-                    feedback.markNotInterested(video)
-                    emit(R.string.not_interested_toast)
+                    emit(R.string.not_interested_toast, undo = QuickActionUndo.Feedback(feedback.markNotInterested(video)))
                 }
             }
         }
@@ -204,8 +207,7 @@ class QuickActionsViewModel
         fun markAsWatched(video: Video) {
             viewModelScope.launch {
                 runAction {
-                    feedback.markWatched(video)
-                    emit(R.string.mark_as_watched_toast)
+                    emit(R.string.mark_as_watched_toast, undo = QuickActionUndo.Feedback(feedback.markWatched(video)))
                 }
             }
         }
@@ -213,8 +215,7 @@ class QuickActionsViewModel
         fun markAsUnwatched(video: Video) {
             viewModelScope.launch {
                 runAction {
-                    feedback.markUnwatched(video)
-                    emit(R.string.mark_as_unwatched_toast)
+                    emit(R.string.mark_as_unwatched_toast, undo = QuickActionUndo.Feedback(feedback.markUnwatched(video)))
                 }
             }
         }
@@ -222,8 +223,7 @@ class QuickActionsViewModel
         fun markAsInteresting(video: Video) {
             viewModelScope.launch {
                 runAction {
-                    feedback.markInterested(video)
-                    emit(R.string.i_like_this_toast)
+                    emit(R.string.i_like_this_toast, undo = QuickActionUndo.Feedback(feedback.markInterested(video)))
                 }
             }
         }
@@ -280,7 +280,7 @@ class QuickActionsViewModel
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                AiReportCheck.NoHandle
+                AiReportCheck.LookupFailed
             }
 
         /** Sends the report after the sheet closes; the snackbar says how AiSList answered. */
@@ -343,6 +343,10 @@ class QuickActionsViewModel
 
                         is QuickActionUndo.AutoDownload -> {
                             autoDownload.undo(undo.videoId)
+                        }
+
+                        is QuickActionUndo.Feedback -> {
+                            feedback.undo(undo.undo)
                         }
                     }
                 }

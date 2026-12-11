@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -18,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -38,29 +39,28 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.music.model.ArtistDetails
 import io.github.aedev.flow.data.music.model.MusicPlaylist
 import io.github.aedev.flow.data.music.model.MusicTrack
+import io.github.aedev.flow.data.music.similarity.ArtistFacts
 import io.github.aedev.flow.data.recommendation.music.MusicArtistInsights
 import io.github.aedev.flow.ui.LocalStatusBarHero
 import io.github.aedev.flow.ui.components.layout.flowBottomContentPadding
 import io.github.aedev.flow.ui.components.music.common.rememberMusicCollectionColorScheme
-import io.github.aedev.flow.ui.components.music.detail.ArtistBio
+import io.github.aedev.flow.ui.components.music.detail.ArtistAbout
 import io.github.aedev.flow.ui.components.music.detail.ArtistHero
+import io.github.aedev.flow.ui.components.music.detail.ArtistLatestRelease
 import io.github.aedev.flow.ui.components.music.detail.ArtistQueue
 import io.github.aedev.flow.ui.components.music.detail.MusicHeroTopBar
 import io.github.aedev.flow.ui.components.music.detail.artistHeroPhotoHeight
 import io.github.aedev.flow.ui.components.music.header.MusicSectionAction
 import io.github.aedev.flow.ui.components.music.header.MusicSectionHeader
-import io.github.aedev.flow.ui.components.music.item.MusicCollectionCard
 import io.github.aedev.flow.ui.components.music.section.MusicArtistShelf
 import io.github.aedev.flow.ui.components.music.section.MusicCollectionShelf
-import io.github.aedev.flow.ui.components.music.section.MusicShelf
 import io.github.aedev.flow.ui.components.music.sheet.LocalMusicMenus
 import io.github.aedev.flow.ui.components.music.sheet.toCollectionActionItem
 import io.github.aedev.flow.ui.components.shared.dpadDownTo
+import io.github.aedev.flow.ui.utils.reachUnderStatusBar
 import kotlinx.coroutines.launch
 
 private const val TOP_TRACKS_SHOWN = 5
-private val VideoCardHeight = 124.dp
-private const val VIDEO_ASPECT_RATIO = 16f / 9f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,6 +80,11 @@ internal fun ArtistPage(
     onStartRadio: (MusicTrack) -> Unit = {},
     aiNotice: ArtistAiNotice? = null,
     onShowAiArtist: () -> Unit = {},
+    topSongsProgress: Float? = null,
+    onDownloadTopSongs: (() -> Unit)? = null,
+    aboutFacts: ArtistFacts? = null,
+    onAboutShown: () -> Unit = {},
+    onGenreClick: ((String) -> Unit)? = null,
 ) {
     val scrollState = rememberLazyListState()
     val contentFocus = remember { FocusRequester() }
@@ -201,13 +206,15 @@ internal fun ArtistPage(
 
                 artistAiNotice(aiNotice, onShowAiArtist)
 
-                if (artistDetails.description.isNotEmpty()) {
-                    item(key = "bio") {
-                        ArtistBio(
-                            description = artistDetails.description,
-                            links = artistDetails.descriptionLinks,
-                            isExpanded = descriptionExpanded,
-                            onToggleExpanded = { descriptionExpanded = !descriptionExpanded },
+                artistDetails.latestRelease?.let { latest ->
+                    item(key = "latest_release") {
+                        ArtistLatestRelease(
+                            release = latest,
+                            onOpen = { onAlbumClick(latest.release) },
+                            onPlay = {
+                                scope.launch { if (!onPlayWatchPlaylist(latest.playlistId, null)) onAlbumClick(latest.release) }
+                            },
+                            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
                         )
                     }
                 }
@@ -222,6 +229,14 @@ internal fun ArtistPage(
                                     MusicSectionAction.SeeAll { onSeeAllClick(browseId, artistDetails.topTracksParams) }
                                 } else {
                                     null
+                                },
+                            secondaryAction =
+                                onDownloadTopSongs?.let { download ->
+                                    MusicSectionAction.Download(
+                                        onClick = download,
+                                        progress = topSongsProgress,
+                                        isDownloaded = artistDetails.topTracks.all { it.videoId in downloadedTrackIds },
+                                    )
                                 },
                         )
                     }
@@ -280,24 +295,24 @@ internal fun ArtistPage(
                     }
                 }
 
-                if (artistDetails.videos.isNotEmpty()) {
-                    item(key = "videos") {
-                        MusicShelf(
-                            title = stringResource(R.string.tab_videos),
-                            items = artistDetails.videos,
-                            key = { "videos:${it.videoId}" },
-                            action = MusicSectionAction.PlayAll { onTrackClick(artistDetails.videos.first(), artistDetails.videos) },
-                        ) { video ->
-                            MusicCollectionCard(
-                                title = video.title,
-                                subtitle = video.videoSubtitle(),
-                                thumbnailUrl = video.thumbnailUrl,
-                                thumbnailHeight = VideoCardHeight,
-                                aspectRatio = VIDEO_ASPECT_RATIO,
-                                mediaId = video.videoId,
-                                onClick = { onTrackClick(video, listOf(video)) },
-                            )
-                        }
+                artistVideoShelf(key = "videos", titleRes = R.string.tab_videos, videos = artistDetails.videos, onTrackClick = onTrackClick)
+                artistVideoShelf(
+                    key = "live_performances",
+                    titleRes = R.string.section_live_performances,
+                    videos = artistDetails.livePerformances,
+                    onTrackClick = onTrackClick,
+                )
+
+                if (artistDetails.artistPlaylists.isNotEmpty()) {
+                    item(key = "artist_playlists") {
+                        MusicCollectionShelf(
+                            title = stringResource(R.string.section_artist_playlists, artistDetails.name),
+                            collections = artistDetails.artistPlaylists,
+                            keyNamespace = "artist_playlists",
+                            onCollectionClick = onAlbumClick,
+                            onCollectionMenu = { musicMenus.openCollection(it.toCollectionActionItem(isAlbum = false)) },
+                            collectionSubtitle = { it.playlistSubtitle() },
+                        )
                     }
                 }
 
@@ -330,22 +345,19 @@ internal fun ArtistPage(
                         )
                     }
                 }
+
+                item(key = "about") {
+                    LaunchedEffect(artistDetails.channelId) { onAboutShown() }
+                    ArtistAbout(
+                        artist = artistDetails,
+                        bioExpanded = descriptionExpanded,
+                        onToggleBio = { descriptionExpanded = !descriptionExpanded },
+                        modifier = Modifier.padding(top = 8.dp),
+                        facts = aboutFacts,
+                        onGenreClick = onGenreClick,
+                    )
+                }
             }
         }
     }
 }
-
-/**
- * The app keeps every page below the status bar. The artist page reaches back up under it by
- * [topPx], so the hero photo fills the status bar while the top bar pads itself back down.
- */
-private fun Modifier.reachUnderStatusBar(topPx: Int): Modifier =
-    layout { measurable, constraints ->
-        if (topPx == 0 || !constraints.hasBoundedHeight) {
-            val placeable = measurable.measure(constraints)
-            return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-        }
-        val height = constraints.maxHeight + topPx
-        val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
-        layout(placeable.width, constraints.maxHeight) { placeable.place(0, -topPx) }
-    }

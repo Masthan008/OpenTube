@@ -47,6 +47,9 @@ class AnimatedArtworkRepositoryTest {
     private var searchAnswer: (String) -> List<SongItem> = { emptyList() }
     private val catalogSearches = mutableListOf<Pair<String, String>>()
     private var catalogAnswer: (String) -> List<CatalogSong> = { emptyList() }
+    private val canvasUrl = "https://canvaz.scdn.co/upload/artist/a/video/b.cnvs.mp4"
+    private val canvasRequests = mutableListOf<Map<String, String>>()
+    private var canvasAnswer: (Map<String, String>) -> CanvasAnswer = { CanvasAnswer("39LLxExYz6ewLAcYrzQQyP", canvasUrl) }
     private var clock = 0L
     private val cache = MemoryCache()
     private val repository =
@@ -54,6 +57,10 @@ class AnimatedArtworkRepositoryTest {
             fetch = { params ->
                 requests += params
                 answer(params)
+            },
+            fetchCanvas = { params ->
+                canvasRequests += params
+                canvasAnswer(params)
             },
             searchSongs = { query ->
                 searches += query
@@ -173,9 +180,11 @@ class AnimatedArtworkRepositoryTest {
     fun `a stored answer reads back as it was written`() {
         val found = CachedLoop(AnimatedLoop(loop, tallLoop), 42L)
         val missing = CachedLoop(null, 42L)
+        val canvas = CachedLoop(AnimatedLoop.canvas(canvasUrl), 42L)
 
         assertThat(decodeCachedLoop(found.encoded())).isEqualTo(found)
         assertThat(decodeCachedLoop(missing.encoded())).isEqualTo(missing)
+        assertThat(decodeCachedLoop(canvas.encoded())).isEqualTo(canvas)
     }
 
     @Test
@@ -447,5 +456,247 @@ class AnimatedArtworkRepositoryTest {
         val queries = AnimatedArtworkLookup.queries(antiHero.copy(artists = emptyList(), artist = "Taylor Swift - Topic"))
 
         assertThat(queries.map { it.artist }.distinct()).containsExactly("Taylor Swift")
+    }
+
+    @Test
+    fun `a canvas is asked for by the song's title, artist, album and length`() =
+        runTest {
+            val canvas = repository.loopFor(antiHero, ArtworkSource.SPOTIFY_CANVAS)
+
+            assertThat(canvas?.isCanvas).isTrue()
+            assertThat(canvas?.urlFor(tallSpace = false)).isEqualTo(canvasUrl)
+            assertThat(canvas?.urlFor(tallSpace = true)).isEqualTo(canvasUrl)
+            assertThat(canvasRequests.single()).containsExactly("s", "Anti-Hero", "a", "Taylor Swift", "al", "Midnights", "d", "201")
+            assertThat(requests).isEmpty()
+        }
+
+    @Test
+    fun `a canvas is kept per song, not per album`() =
+        runTest {
+            repository.loopFor(antiHero, ArtworkSource.SPOTIFY_CANVAS)
+            repository.loopFor(antiHero.copy(videoId = "b"), ArtworkSource.SPOTIFY_CANVAS)
+            repository.loopFor(antiHero.copy(videoId = "c", title = "Lavender Haze"), ArtworkSource.SPOTIFY_CANVAS)
+
+            assertThat(canvasRequests.map { it["s"] }).containsExactly("Anti-Hero", "Lavender Haze").inOrder()
+        }
+
+    @Test
+    fun `a song with no canvas or no match is remembered as none`() =
+        runTest {
+            canvasAnswer = { CanvasAnswer(trackId = "39LLxExYz6ewLAcYrzQQyP", videoUrl = null) }
+            assertThat(repository.loopFor(antiHero, ArtworkSource.SPOTIFY_CANVAS)).isNull()
+            canvasAnswer = { CanvasAnswer(error = "No matching track") }
+            assertThat(repository.loopFor(antiHero.copy(title = "Lavender Haze"), ArtworkSource.SPOTIFY_CANVAS)).isNull()
+
+            repository.loopFor(antiHero, ArtworkSource.SPOTIFY_CANVAS)
+            assertThat(canvasRequests).hasSize(2)
+        }
+
+    @Test
+    fun `a canvas that is not an https link is not played`() =
+        runTest {
+            canvasAnswer = { CanvasAnswer("39LLxExYz6ewLAcYrzQQyP", "http://canvaz.scdn.co/a.mp4") }
+
+            assertThat(repository.loopFor(antiHero, ArtworkSource.SPOTIFY_CANVAS)).isNull()
+        }
+
+    @Test
+    fun `a failed canvas lookup is not kept`() =
+        runTest {
+            canvasAnswer = { throw IOException("503") }
+            assertThat(runCatching { repository.loopFor(antiHero, ArtworkSource.SPOTIFY_CANVAS) }.isFailure).isTrue()
+
+            canvasAnswer = { CanvasAnswer("39LLxExYz6ewLAcYrzQQyP", canvasUrl) }
+            assertThat(repository.loopFor(antiHero, ArtworkSource.SPOTIFY_CANVAS)?.isCanvas).isTrue()
+        }
+
+    @Test
+    fun `both takes the album loop first and never asks for a canvas when there is one`() =
+        runTest {
+            assertThat(repository.loopFor(antiHero, ArtworkSource.BOTH)?.isCanvas).isFalse()
+            assertThat(canvasRequests).isEmpty()
+        }
+
+    @Test
+    fun `both falls back to the canvas when the album has no loop`() =
+        runTest {
+            answer = { ArtworkAnswer("Anti-Hero", "Taylor Swift") }
+
+            assertThat(repository.loopFor(antiHero, ArtworkSource.BOTH)?.urlFor(tallSpace = false)).isEqualTo(canvasUrl)
+            assertThat(canvasRequests).hasSize(1)
+        }
+
+    @Test
+    fun `forgetting a song drops its canvas too`() =
+        runTest {
+            repository.loopFor(antiHero, ArtworkSource.SPOTIFY_CANVAS)
+            repository.forget(antiHero)
+            repository.loopFor(antiHero, ArtworkSource.SPOTIFY_CANVAS)
+
+            assertThat(canvasRequests).hasSize(2)
+        }
+
+    @Test
+    fun `a music video with no canvas match asks again as its song version`() =
+        runTest {
+            val video = antiHero.copy(album = "", duration = 308)
+            searchAnswer = {
+                listOf(
+                    SongItem(
+                        id = "song",
+                        title = "Anti-Hero",
+                        artists = listOf(Artist("Taylor Swift", "ts")),
+                        album = Album("Midnights", "m"),
+                        duration = 201,
+                        thumbnail = "",
+                        musicVideoType = MUSIC_VIDEO_TYPE_ATV,
+                    ),
+                )
+            }
+            canvasAnswer =
+                { params ->
+                    if (params["d"] ==
+                        "201"
+                    ) {
+                        CanvasAnswer("0V3wPSX9ygBnCm8psDIegu", canvasUrl)
+                    } else {
+                        CanvasAnswer(error = "No matching tracks found")
+                    }
+                }
+
+            assertThat(repository.loopFor(video, ArtworkSource.SPOTIFY_CANVAS)?.isCanvas).isTrue()
+            assertThat(canvasRequests.map { it["d"] }).containsExactly("308", "201").inOrder()
+            assertThat(canvasRequests.last()["al"]).isEqualTo("Midnights")
+        }
+
+    @Test
+    fun `a matched song with no canvas is not asked about again as another version`() =
+        runTest {
+            canvasAnswer = { CanvasAnswer(trackId = "0V3wPSX9ygBnCm8psDIegu") }
+
+            assertThat(repository.loopFor(antiHero.copy(album = ""), ArtworkSource.SPOTIFY_CANVAS)).isNull()
+            assertThat(canvasRequests).hasSize(1)
+            assertThat(searches).isEmpty()
+        }
+
+    @Test
+    fun `both with the canvas first never asks for the album loop when there is a canvas`() =
+        runTest {
+            assertThat(repository.loopFor(antiHero, ArtworkSource.BOTH, canvasFirst = true)?.isCanvas).isTrue()
+            assertThat(requests).isEmpty()
+        }
+
+    @Test
+    fun `both with the canvas first falls back to the album loop when the song has no canvas`() =
+        runTest {
+            canvasAnswer = { CanvasAnswer(error = "No matching track") }
+
+            assertThat(repository.loopFor(antiHero, ArtworkSource.BOTH, canvasFirst = true)?.urlFor(tallSpace = false)).isEqualTo(loop)
+            assertThat(canvasRequests).hasSize(1)
+        }
+
+    @Test
+    fun `both still asks the canvas when the album service fails`() =
+        runTest {
+            answer = { throw IOException("503") }
+
+            assertThat(repository.loopFor(antiHero, ArtworkSource.BOTH)?.isCanvas).isTrue()
+        }
+
+    @Test
+    fun `both with the canvas first still asks the album when the canvas service fails`() =
+        runTest {
+            canvasAnswer = { throw IOException("503") }
+
+            assertThat(repository.loopFor(antiHero, ArtworkSource.BOTH, canvasFirst = true)?.urlFor(tallSpace = false)).isEqualTo(loop)
+        }
+
+    @Test
+    fun `both fails when one service fails and the other has no loop, so it is asked again`() =
+        runTest {
+            answer = { throw IOException("503") }
+            canvasAnswer = { CanvasAnswer(error = "No matching track") }
+
+            assertThat(runCatching { repository.loopFor(antiHero, ArtworkSource.BOTH) }.isFailure).isTrue()
+        }
+
+    private val tereBina =
+        MusicTrack(
+            videoId = "sG0ILcsWp0Y",
+            title = "Tere Bina",
+            artist = "Arijit Singh & Aakanksha Sharma",
+            thumbnailUrl = "",
+            duration = 0,
+            album = "1921",
+            artists = listOf(MusicArtist("Arijit Singh"), MusicArtist("Aakanksha Sharma")),
+        )
+    private val tereBinaSong =
+        SongItem(
+            id = "sG0ILcsWp0Y",
+            title = "Tere Bina",
+            artists = listOf(Artist("Arijit Singh", null), Artist("Aakanksha Sharma", null)),
+            album = Album("1921", "1921"),
+            duration = 252,
+            musicVideoType = MUSIC_VIDEO_TYPE_ATV,
+            thumbnail = "",
+        )
+
+    /** The Canvas service as it answered live for Tere Bina: no match without the length, a Canvas with it. */
+    private fun tereBinaCanvas(params: Map<String, String>): CanvasAnswer =
+        if (params["d"] == "252") CanvasAnswer("1AejLhx259Cv7TXPZek9wR", canvasUrl) else CanvasAnswer(error = "No matching tracks found")
+
+    @Test
+    fun `a row without a length takes it from the song's own row before the canvas is asked`() =
+        runTest {
+            searchAnswer = { listOf(tereBinaSong) }
+            canvasAnswer = ::tereBinaCanvas
+
+            assertThat(repository.loopFor(tereBina, ArtworkSource.SPOTIFY_CANVAS)?.isCanvas).isTrue()
+
+            assertThat(searches).containsExactly("Tere Bina Arijit Singh")
+            assertThat(canvasRequests.single()).containsExactly("s", "Tere Bina", "a", "Arijit Singh", "al", "1921", "d", "252")
+        }
+
+    @Test
+    fun `a canvas miss asked without a length is not kept, so the song is asked again`() =
+        runTest {
+            canvasAnswer = ::tereBinaCanvas
+
+            assertThat(repository.loopFor(tereBina, ArtworkSource.SPOTIFY_CANVAS)).isNull()
+            assertThat(cache.entries).isEmpty()
+
+            searchAnswer = { listOf(tereBinaSong) }
+            assertThat(repository.loopFor(tereBina, ArtworkSource.SPOTIFY_CANVAS)?.isCanvas).isTrue()
+        }
+
+    @Test
+    fun `a canvas miss asked with a length is kept`() =
+        runTest {
+            canvasAnswer = { CanvasAnswer(error = "No matching tracks found") }
+
+            repository.loopFor(antiHero, ArtworkSource.SPOTIFY_CANVAS)
+            repository.loopFor(antiHero, ArtworkSource.SPOTIFY_CANVAS)
+
+            assertThat(canvasRequests).hasSize(1)
+        }
+
+    @Test
+    fun `a row with a length never searches for one`() =
+        runTest {
+            repository.loopFor(antiHero, ArtworkSource.BOTH, canvasFirst = true)
+
+            assertThat(searches).isEmpty()
+        }
+
+    @Test
+    fun `a song row with no length gives no length`() {
+        assertThat(AnimatedArtworkLookup.withLength(tereBina, listOf(tereBinaSong.copy(duration = null)))).isNull()
+        assertThat(AnimatedArtworkLookup.withLength(tereBina.copy(album = ""), listOf(tereBinaSong))?.album).isEqualTo("1921")
+    }
+
+    @Test
+    fun `a miss saved before missing lengths were looked up is asked again`() {
+        assertThat(decodeCachedLoop("42|miss")).isNull()
+        assertThat(decodeCachedLoop(CachedLoop(null, 42L).encoded())).isEqualTo(CachedLoop(null, 42L))
     }
 }

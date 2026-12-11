@@ -5,6 +5,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import io.github.aedev.flow.R
+import io.github.aedev.flow.data.local.LikedVideoInfo
+import io.github.aedev.flow.data.local.PlaylistRepository
 import io.github.aedev.flow.data.music.model.ArtistDetails
 import io.github.aedev.flow.data.music.model.MusicPlaylist
 import io.github.aedev.flow.data.music.model.MusicTrack
@@ -14,12 +16,12 @@ import io.github.aedev.flow.ui.components.music.header.MusicSectionAction
 @Immutable
 class MusicHomeLibrary(
     val playlists: List<MusicPlaylist> = emptyList(),
+    val likedMusic: MusicPlaylist? = null,
     val subscriptions: List<ArtistDetails> = emptyList(),
     val hidden: Set<MusicHomeShelf> = emptySet(),
     val onPlaylistClick: (String) -> Unit = {},
     val onAllPlaylistsClick: () -> Unit = {},
     val onAllSubscriptionsClick: () -> Unit = {},
-    val discoveryAvailable: Boolean = false,
     val discovery: List<MusicTrack> = emptyList(),
     val onDiscoveryShown: () -> Unit = {},
 )
@@ -28,11 +30,12 @@ internal fun LazyListScope.yourLibrary(
     library: MusicHomeLibrary,
     onArtistClick: (String) -> Unit,
 ) {
-    if (MusicHomeShelf.YOUR_PLAYLISTS !in library.hidden && library.playlists.isNotEmpty()) {
-        item(key = "your_playlists") {
+    if (yourPlaylists(library.likedMusic, library.playlists, library.hidden).isNotEmpty()) {
+        item(key = "your_playlists", contentType = MusicShelfContentType.Collections) {
+            val likedTitle = stringResource(R.string.liked_music_playlist)
             MusicCollectionShelf(
                 title = stringResource(R.string.music_home_your_playlists),
-                collections = library.playlists,
+                collections = yourPlaylists(library.likedMusic?.copy(title = likedTitle), library.playlists, library.hidden),
                 keyNamespace = "your_playlists",
                 onCollectionClick = { library.onPlaylistClick(it.id) },
                 onCollectionMenu = { library.onPlaylistClick(it.id) },
@@ -42,7 +45,7 @@ internal fun LazyListScope.yourLibrary(
         }
     }
     if (MusicHomeShelf.YOUR_SUBSCRIPTIONS !in library.hidden && library.subscriptions.isNotEmpty()) {
-        item(key = "your_subscriptions") {
+        item(key = "your_subscriptions", contentType = MusicShelfContentType.Artists) {
             MusicArtistShelf(
                 title = stringResource(R.string.music_home_your_subscriptions),
                 artists = library.subscriptions,
@@ -56,22 +59,46 @@ internal fun LazyListScope.yourLibrary(
     }
 }
 
+/**
+ * The Your playlists shelf: the Liked music card first while it has songs and its switch is on, then
+ * the playlists. Hiding Your playlists hides the card with it.
+ */
+internal fun yourPlaylists(
+    likedMusic: MusicPlaylist?,
+    playlists: List<MusicPlaylist>,
+    hidden: Set<MusicHomeShelf>,
+): List<MusicPlaylist> {
+    if (MusicHomeShelf.YOUR_PLAYLISTS in hidden) return emptyList()
+    val card = likedMusic?.takeIf { MusicHomeShelf.LIKED_MUSIC !in hidden }
+    return listOfNotNull(card) + playlists
+}
+
+/** The Liked music card for [liked], newest first: its cover and song count, or null with no likes. The screen names it. */
+internal fun likedMusicCard(liked: List<LikedVideoInfo>): MusicPlaylist? =
+    liked.firstOrNull()?.let { newest ->
+        MusicPlaylist(
+            id = PlaylistRepository.LIKED_MUSIC_ID,
+            title = "",
+            thumbnailUrl = newest.thumbnail,
+            trackCount = liked.size,
+        )
+    }
+
 /** Asks for its songs only once it is scrolled to, and draws nothing until they arrive. */
-internal fun LazyListScope.lastFmDiscovery(
+internal fun LazyListScope.similarDiscovery(
     library: MusicHomeLibrary,
     downloaded: Set<String>,
     onSongClick: (MusicTrack, List<MusicTrack>, String?) -> Unit,
     onTrackMenu: (MusicTrack) -> Unit,
 ) {
-    if (!library.discoveryAvailable || MusicHomeShelf.LASTFM_DISCOVER in library.hidden) return
-    item(key = "lastfm_discover") {
+    if (MusicHomeShelf.LASTFM_DISCOVER in library.hidden) return
+    item(key = "lastfm_discover", contentType = MusicShelfContentType.Discovery) {
         LaunchedEffect(Unit) { library.onDiscoveryShown() }
         val tracks = library.discovery
         if (tracks.isNotEmpty()) {
-            val title = stringResource(R.string.music_home_lastfm_discover)
+            val title = stringResource(R.string.music_home_similar_discover)
             MusicTrackCardShelf(
                 title = title,
-                subtitle = stringResource(R.string.music_home_lastfm_discover_subtitle),
                 tracks = tracks,
                 keyNamespace = "lastfm_discover",
                 downloadedTrackIds = downloaded,

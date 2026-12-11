@@ -36,11 +36,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.GestureOverlayStyle
+import io.github.aedev.flow.data.local.ImmersiveArtworkLook
 import io.github.aedev.flow.data.local.MiniBarBackground
 import io.github.aedev.flow.data.local.MiniBarSwipeAction
 import io.github.aedev.flow.data.local.MusicPlayerBackgroundStyle
 import io.github.aedev.flow.data.local.QueueSwipeAction
 import io.github.aedev.flow.data.local.SliderStyle
+import io.github.aedev.flow.ui.components.musicplayer.common.ImmersiveArt
 import io.github.aedev.flow.ui.components.musicplayer.common.musicPlayerTurnsLight
 import io.github.aedev.flow.ui.components.musicplayer.common.playerBackdropColors
 import io.github.aedev.flow.ui.components.musicplayer.common.rememberMusicPlayerAppearance
@@ -173,6 +175,7 @@ internal fun SeekbarWidthPreview(padding: Dp) {
 internal fun MusicBackgroundPreview(
     style: MusicPlayerBackgroundStyle,
     followLightTheme: Boolean,
+    immersiveLook: ImmersiveArtworkLook = ImmersiveArtworkLook.FILL,
 ) {
     val context = LocalContext.current
     val artwork = remember { "android.resource://${context.packageName}/${R.drawable.ic_launcher_foreground}" }
@@ -187,6 +190,7 @@ internal fun MusicBackgroundPreview(
                 .fillMaxWidth()
                 .height(BackgroundPreviewHeight)
                 .clip(MaterialTheme.shapes.medium),
+        immersiveArt = ImmersiveArt(immersiveLook),
     )
 }
 

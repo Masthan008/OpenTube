@@ -66,6 +66,14 @@ class NavigationDestinationsTest {
     }
 
     @Test
+    fun theLocalMediaPageOpensAsTheTabOnlyWhenTheBarHasIt() {
+        assertEquals(FlowTab.LocalMedia, flowTabForRoute("localMedia", downloadsTab = false, localMediaTab = true))
+        assertNull(flowTabForRoute("localMedia", downloadsTab = true, localMediaTab = false))
+        assertEquals(FlowTab.LocalMedia, flowTabForDestination("localMediaTab", shortsSourceArg = null))
+        assertNull(flowTabForDestination("localMedia", shortsSourceArg = null))
+    }
+
+    @Test
     fun searchIsTheOnlyTabWithoutTheBar() {
         FlowTab.entries.forEach { tab -> assertEquals(tab != FlowTab.Search, tab.showsNavigationBar()) }
         assertFalse((null as FlowTab?).showsNavigationBar())
@@ -123,7 +131,7 @@ class NavigationDestinationsTest {
         FlowTab.entries.filter { it != FlowTab.Search }.forEach { tapped ->
             assertEquals(
                 TabTap.LEAVE_SEARCH,
-                tabTapAction(tapped, FlowTab.Search, selectedTab = FlowTab.Home, searchIsTab = false, startTab = FlowTab.Home),
+                tabTapAction(tapped, FlowTab.Search, ownerTab = FlowTab.Home, searchIsTab = false, startTab = FlowTab.Home),
             )
         }
     }
@@ -132,11 +140,11 @@ class NavigationDestinationsTest {
     fun withASearchTabInTheBarOtherTabsSwitchAndKeepItsResults() {
         assertEquals(
             TabTap.SWITCH,
-            tabTapAction(FlowTab.Music, FlowTab.Search, selectedTab = FlowTab.Search, searchIsTab = true, startTab = FlowTab.Home),
+            tabTapAction(FlowTab.Music, FlowTab.Search, ownerTab = FlowTab.Search, searchIsTab = true, startTab = FlowTab.Home),
         )
         assertEquals(
             TabTap.SCROLL_TO_TOP,
-            tabTapAction(FlowTab.Search, FlowTab.Search, selectedTab = FlowTab.Search, searchIsTab = true, startTab = FlowTab.Home),
+            tabTapAction(FlowTab.Search, FlowTab.Search, ownerTab = FlowTab.Search, searchIsTab = true, startTab = FlowTab.Home),
         )
     }
 
@@ -144,15 +152,15 @@ class NavigationDestinationsTest {
     fun theStartTabLeavesTheSearchTabLikeBack() {
         assertEquals(
             TabTap.LEAVE_SEARCH,
-            tabTapAction(FlowTab.Home, FlowTab.Search, selectedTab = FlowTab.Search, searchIsTab = true, startTab = FlowTab.Home),
+            tabTapAction(FlowTab.Home, FlowTab.Search, ownerTab = FlowTab.Search, searchIsTab = true, startTab = FlowTab.Home),
         )
         assertEquals(
             TabTap.LEAVE_SEARCH,
-            tabTapAction(FlowTab.Music, FlowTab.Search, selectedTab = FlowTab.Search, searchIsTab = true, startTab = FlowTab.Music),
+            tabTapAction(FlowTab.Music, FlowTab.Search, ownerTab = FlowTab.Search, searchIsTab = true, startTab = FlowTab.Music),
         )
         assertEquals(
             TabTap.SCROLL_TO_TOP,
-            tabTapAction(FlowTab.Search, FlowTab.Search, selectedTab = FlowTab.Search, searchIsTab = true, startTab = FlowTab.Search),
+            tabTapAction(FlowTab.Search, FlowTab.Search, ownerTab = FlowTab.Search, searchIsTab = true, startTab = FlowTab.Search),
         )
     }
 
@@ -160,23 +168,23 @@ class NavigationDestinationsTest {
     fun theTabAlreadyOnItsFirstScreenScrollsToTheTop() {
         assertEquals(
             TabTap.SCROLL_TO_TOP,
-            tabTapAction(FlowTab.Home, FlowTab.Home, selectedTab = FlowTab.Home, searchIsTab = false, startTab = FlowTab.Home),
+            tabTapAction(FlowTab.Home, FlowTab.Home, ownerTab = FlowTab.Home, searchIsTab = false, startTab = FlowTab.Home),
         )
         assertEquals(
             TabTap.SCROLL_TO_TOP,
-            tabTapAction(FlowTab.Music, FlowTab.Music, selectedTab = FlowTab.Music, searchIsTab = true, startTab = FlowTab.Home),
+            tabTapAction(FlowTab.Music, FlowTab.Music, ownerTab = FlowTab.Music, searchIsTab = true, startTab = FlowTab.Home),
         )
     }
 
     @Test
-    fun theHighlightedTabOnAPageInsideItGoesBackToItsFirstScreen() {
+    fun theOwningTabOnAPageInsideItGoesBackToItsFirstScreen() {
         assertEquals(
             TabTap.POP_TO_ROOT,
-            tabTapAction(FlowTab.Home, currentTab = null, selectedTab = FlowTab.Home, searchIsTab = false, startTab = FlowTab.Home),
+            tabTapAction(FlowTab.Home, currentTab = null, ownerTab = FlowTab.Home, searchIsTab = false, startTab = FlowTab.Home),
         )
         assertEquals(
             TabTap.SWITCH,
-            tabTapAction(FlowTab.Music, currentTab = null, selectedTab = FlowTab.Home, searchIsTab = false, startTab = FlowTab.Home),
+            tabTapAction(FlowTab.Music, currentTab = null, ownerTab = FlowTab.Home, searchIsTab = false, startTab = FlowTab.Home),
         )
     }
 
@@ -184,7 +192,7 @@ class NavigationDestinationsTest {
     fun anotherTabSwitches() {
         assertEquals(
             TabTap.SWITCH,
-            tabTapAction(FlowTab.Music, FlowTab.Home, selectedTab = FlowTab.Home, searchIsTab = false, startTab = FlowTab.Home),
+            tabTapAction(FlowTab.Music, FlowTab.Home, ownerTab = FlowTab.Home, searchIsTab = false, startTab = FlowTab.Home),
         )
     }
 
@@ -213,6 +221,50 @@ class NavigationDestinationsTest {
         assertEquals(
             FlowTab.Search,
             flowTabForDestination(io.github.aedev.flow.ui.screens.search.SEARCH_ROUTE_PATTERN, shortsSourceArg = null),
+        )
+    }
+
+    @Test
+    fun aTabBroughtBackWithAPageOnTopStillOwnsIt() {
+        val tabs = listOf(FlowTab.Home, FlowTab.Explore, FlowTab.Music)
+        val homeRoute = flowTabForDestination(FlowTab.Home.route, null)
+        val exploreRoute = flowTabForDestination(FlowTab.Explore.route, null)
+        val channel = flowTabForDestination("channel?url={channelUrl}", null)
+
+        assertEquals(FlowTab.Home, ownerTab(listOf(homeRoute, channel), tabs))
+        assertEquals(FlowTab.Explore, ownerTab(listOf(homeRoute, exploreRoute, channel), tabs))
+        assertEquals(FlowTab.Explore, ownerTab(listOf(homeRoute, exploreRoute, channel, channel), tabs))
+    }
+
+    @Test
+    fun aSearchPageBelongsToTheTabUnderItUnlessSearchIsATab() {
+        val stack = listOf(FlowTab.Home, FlowTab.Explore, FlowTab.Search)
+
+        assertEquals(FlowTab.Explore, ownerTab(stack, listOf(FlowTab.Home, FlowTab.Explore)))
+        assertEquals(FlowTab.Search, ownerTab(stack, listOf(FlowTab.Home, FlowTab.Explore, FlowTab.Search)))
+    }
+
+    @Test
+    fun aStackWithNoVisibleTabHasNoOwner() {
+        assertNull(ownerTab(listOf(null, FlowTab.Home), listOf(FlowTab.Music)))
+    }
+
+    @Test
+    fun onlyATabsOwnFirstScreenIsLit() {
+        val tabs = listOf(FlowTab.Home, FlowTab.Explore)
+
+        assertEquals(FlowTab.Home, highlightedTab(FlowTab.Home, tabs))
+        assertNull(highlightedTab(currentTab = null, tabs))
+        assertNull(highlightedTab(FlowTab.Search, tabs))
+    }
+
+    @Test
+    fun tappingTheOwnerOnARestoredPageGoesToItsFirstScreen() {
+        val owner = ownerTab(listOf(FlowTab.Home, null), listOf(FlowTab.Home, FlowTab.Explore)) ?: FlowTab.Home
+
+        assertEquals(
+            TabTap.POP_TO_ROOT,
+            tabTapAction(FlowTab.Home, currentTab = null, ownerTab = owner, searchIsTab = false, startTab = FlowTab.Home),
         )
     }
 }

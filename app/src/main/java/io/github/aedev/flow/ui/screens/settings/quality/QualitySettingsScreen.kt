@@ -26,6 +26,7 @@ import io.github.aedev.flow.ui.components.settings.SettingsTabs
 import io.github.aedev.flow.ui.components.settings.nav
 import io.github.aedev.flow.ui.components.settings.notice
 import io.github.aedev.flow.ui.components.settings.option
+import io.github.aedev.flow.ui.components.settings.switch
 import io.github.aedev.flow.ui.components.shared.FlowChoice
 import io.github.aedev.flow.ui.components.shared.FlowChoiceDialog
 import io.github.aedev.flow.ui.components.shared.FlowConnectedToggleGroup
@@ -60,6 +61,7 @@ internal fun QualitySettingsScreen(
     val music by viewModel.music.collectAsStateWithLifecycle()
     val codec by viewModel.codec.collectAsStateWithLifecycle()
     val fallbackCodec by viewModel.fallbackCodec.collectAsStateWithLifecycle()
+    val hardwareAv1 by viewModel.hardwareAv1.collectAsStateWithLifecycle()
     val thumbnailsWifi by viewModel.thumbnailsWifi.collectAsStateWithLifecycle()
     val thumbnailsMobile by viewModel.thumbnailsMobile.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableStateOf(tab ?: SettingsTabs.QUALITY_VIDEO) }
@@ -75,8 +77,8 @@ internal fun QualitySettingsScreen(
     val videoMobileLabel = stringResource(videoQualityLabel(videoMobile))
     val shortsWifiLabel = stringResource(videoQualityLabel(shortsWifi))
     val shortsMobileLabel = stringResource(videoQualityLabel(shortsMobile))
-    val codecLabel = codecLabel(codec)
-    val fallbackLabel = codecLabel(fallbackCodec)
+    val codecLabel = codecValue(codec, hardwareAv1)
+    val fallbackLabel = codecValue(fallbackCodec, hardwareAv1)
     val thumbnailsWifiLabel = stringResource(thumbnailQualityLabel(thumbnailsWifi))
     val thumbnailsMobileLabel = stringResource(thumbnailQualityLabel(thumbnailsMobile))
     val musicLabels = MusicQualities.associateWith { stringResource(musicQualityLabel(it)) }
@@ -136,6 +138,10 @@ internal fun QualitySettingsScreen(
                         picker =
                             QualityPicker.VIDEO_MOBILE
                     })
+                    switch(QualityIndex.meteredWifi, viewModel.meteredWifiAsMobile, viewModel::setMeteredWifiAsMobile)
+                    switch(QualityIndex.rememberVideo, viewModel.rememberVideo, viewModel::setRememberVideo)
+                    switch(QualityIndex.lowerWhenSmall, viewModel.lowerWhenSmall, viewModel::setLowerWhenSmall)
+                    switch(QualityIndex.limitFrameRate, viewModel.limitFrameRate, viewModel::setLimitFrameRate)
                 }
                 group(key = "quality.video.codec", header = R.string.settings_section_codec) {
                     nav(QualityIndex.codec, value = codecLabel, showChevron = false, onClick = { picker = QualityPicker.CODEC })
@@ -177,12 +183,25 @@ internal fun QualitySettingsScreen(
                     fallbackCodec,
                     thumbnailsWifi,
                     thumbnailsMobile,
+                    hardwareAv1,
                 ),
             viewModel = viewModel,
             onDismiss = { picker = null },
         )
     }
 }
+
+/** A saved AV1 choice is kept on a device with no hardware AV1 decoder, but another codec plays. */
+@Composable
+private fun codecValue(
+    codec: VideoCodec,
+    hardwareAv1: Boolean,
+): String =
+    if (codec == VideoCodec.AV1 && !hardwareAv1) {
+        stringResource(R.string.quality_codec_av1_no_hardware, codecLabel(codec))
+    } else {
+        codecLabel(codec)
+    }
 
 private data class QualityPickerState(
     val videoWifi: VideoQuality,
@@ -193,6 +212,7 @@ private data class QualityPickerState(
     val fallbackCodec: VideoCodec,
     val thumbnailsWifi: ThumbnailQuality,
     val thumbnailsMobile: ThumbnailQuality,
+    val hardwareAv1: Boolean,
 )
 
 @Composable
@@ -262,7 +282,10 @@ private fun QualityPickerDialog(
             FlowChoiceDialog(
                 title = stringResource(R.string.player_settings_video_codec_dialog_title),
                 description = stringResource(R.string.player_settings_video_codec_dialog_body),
-                options = VideoCodec.entries.map { FlowChoice(it, codecLabel(it), autoDescription.takeIf { _ -> it == VideoCodec.AUTO }) },
+                options =
+                    codecChoices(state.hardwareAv1, state.codec).map {
+                        FlowChoice(it, codecLabel(it), autoDescription.takeIf { _ -> it == VideoCodec.AUTO })
+                    },
                 selected = state.codec,
                 onSelect = viewModel::setCodec,
                 onDismiss = onDismiss,
@@ -275,7 +298,7 @@ private fun QualityPickerDialog(
                 title = stringResource(R.string.player_settings_video_codec_fallback),
                 description = stringResource(R.string.player_settings_video_codec_fallback_dialog_body),
                 options =
-                    fallbackCodecs(state.codec).map {
+                    fallbackCodecs(state.codec, codecChoices(state.hardwareAv1, state.fallbackCodec)).map {
                         FlowChoice(
                             it,
                             codecLabel(it),

@@ -52,7 +52,7 @@ fun AmbientImmersiveLayer(
         remember(colors.background, colors.onBackground, nearFraction) {
             AmbientPageStyle.Immersive(
                 strip = AmbientGlowTone.forStatusBar(PlayerGround),
-                page = AmbientGlowTone.forSurface(colors.background, colors.onBackground, IMMERSIVE_GAIN_DARK, IMMERSIVE_MIX_LIGHT),
+                page = AmbientGlowTone.forSurface(colors.background, colors.onBackground, IMMERSIVE_GAIN_DARK, IMMERSIVE_TINT_LIGHT),
                 nearFraction = nearFraction,
             )
         }
@@ -86,15 +86,14 @@ fun AmbientImmersiveLayer(
                 }.graphicsLayer()
                 .drawBehind {
                     drawRect(background)
-                    val page = frames.state.page?.page ?: return@drawBehind
+                    val state = frames.state
+                    val page = state.page?.page ?: return@drawBehind
                     val alpha = appear.value * dim.value
                     if (alpha <= 0f) return@drawBehind
-                    drawImage(
-                        image = page,
-                        dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                        alpha = alpha,
-                        filterQuality = FilterQuality.Low,
-                    )
+                    val dst = IntSize(size.width.roundToInt(), size.height.roundToInt())
+                    crossfade(state.previousPage?.page, page, frames.fade, alpha) { image, a ->
+                        drawImage(image = image, dstSize = dst, alpha = a, filterQuality = FilterQuality.Low)
+                    }
                 },
     )
 }
