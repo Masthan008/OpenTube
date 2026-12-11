@@ -1,18 +1,18 @@
 <div align="center">
-  <img src="website/assets/logo.svg" alt="OpenTube" width="108" height="108">
+  <img src="Assets/logo.png" alt="OpenTube" width="108" height="108">
   <h1>OpenTube Ecosystem</h1>
   <h3>The Ultimate Privacy-Respecting YouTube & YouTube Music Ecosystem with On-Device AI Recommendations</h3>
 
   <p>
     <a href="https://github.com/Masthan008/OpenTube/releases/latest"><b>Download Android APK</b></a> · 
-    <a href="https://github.com/Masthan008/OpenTube/releases"><b>Download Desktop App</b></a> · 
-    <a href="https://opentube.vercel.app"><b>Official Website</b></a> · 
+    <a href="https://github.com/Masthan008/OpenTube-Desktop/releases"><b>Download Desktop App</b></a> · 
+    <a href="https://open-tube-website.vercel.app/"><b>Official Website</b></a> · 
     <a href="https://github.com/Masthan008/OpenTube/discussions"><b>Discussions</b></a> · 
-    <a href="License"><b>License (GPLv3)</b></a>
+    <a href="LICENSE"><b>License (GPLv3)</b></a>
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/Platform-Android%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Web-blue?style=flat-square" alt="Platforms">
+    <img src="https://img.shields.io/badge/Platform-Android%20%7C%20Android%20TV%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Web-blue?style=flat-square" alt="Platforms">
     <img src="https://img.shields.io/badge/Android-8.0%2B-green?style=flat-square" alt="Android MinSdk">
     <img src="https://img.shields.io/badge/Desktop-Tauri%202%20%2B%20Rust-orange?style=flat-square" alt="Tauri">
     <img src="https://img.shields.io/badge/Web-React%20%2B%20Vite-cyan?style=flat-square" alt="Web">
@@ -35,7 +35,7 @@ OpenTube delivers a seamless, synchronized experience across three coordinated p
 
 | Platform | Repository / Subdirectory | Technology Stack | Key Responsibilities |
 | :--- | :--- | :--- | :--- |
-| **📱 Mobile (Android)** | Root (`/app`) | Kotlin, Jetpack Compose, Material 3, ExoPlayer/Media3, Room, Hilt | Native mobile client, Origin Island, Share Together, gesture controls, background audio, PiP |
+| **📱 Mobile & TV (Android)** | Root (`/app`) | Kotlin, Jetpack Compose, Material 3, ExoPlayer/Media3, Room, Hilt | Native mobile & Android TV client, Origin Island, Share Together, gesture controls, background audio, PiP |
 | **💻 Desktop** | `/Flow-desktop` | Tauri 2, Rust, React 19, TypeScript, Tailwind CSS v4, SQLite | Cross-platform desktop client (Windows, macOS, Linux), LAN sync, Discord Rich Presence, hardware video decoders |
 | **🌍 Web** | `/flow-website` | React 18, Vite, TypeScript, Tailwind CSS, Framer Motion | Official project portal, release downloads, live changelog feeds, documentation, and FAQs |
 
@@ -82,11 +82,12 @@ OpenTube delivers a seamless, synchronized experience across three coordinated p
 
 ---
 
-## 📱 OpenTube for Android (Mobile)
+## 📱 OpenTube for Android (Mobile & TV)
 
-Built strictly in accordance with **Material 3 Expressive** and Jetpack Compose.
+Built strictly in accordance with **Material 3 Expressive** and Jetpack Compose for phones, tablets, and **Android TV** (compatible from Android 8.0 through **Android 17**).
 
 - **ExoPlayer / Media3 Engine**: Dynamic resolution switching (360p up to 4K), background playback with screen off, and native Picture-in-Picture.
+- **Android TV Support**: D-pad friendly browse, search, watch, and playback flows across TV screens.
 - **Fluid Choreography (OpenAnimation)**: Liquid geometric launch dive and gesture-driven animations.
 - **Equalizer & Sound Engine**: Multi-band equalizer with bass boost, virtualizer, and custom graphic curve presets.
 - **11 Expressive Themes**: Light, Dark, OLED Black, Ocean Blue, Forest Green, Sunset Orange, Purple Nebula, Midnight Black, Rose Gold, Arctic Ice, and Crimson Red.
@@ -149,19 +150,21 @@ Releases are published on the [GitHub Releases](https://github.com/Masthan008/Op
 
 | Architecture / Variant | GitHub Build (Self-Updating) | FOSS Build (No Updater) | Recommended For |
 | :--- | :--- | :--- | :--- |
-| **`arm64-v8a`** | `flow-arm64-v8a.apk` | `flow-foss-arm64-v8a.apk` | **Recommended:** Modern 64-bit phones & tablets |
-| **`armeabi-v7a`** | `flow-armeabi-v7a.apk` | `flow-foss-armeabi-v7a.apk` | Older 32-bit Android phones |
-| **Universal** | `flow.apk` | `flow-foss.apk` | Any compatible Android device |
+| **`arm64-v8a`** | `opentube-arm64-v8a.apk` | `opentube-foss-arm64-v8a.apk` | **Recommended:** Modern 64-bit phones, tablets & Android TV |
+| **`armeabi-v7a`** | `opentube-armeabi-v7a.apk` | `opentube-foss-armeabi-v7a.apk` | Older 32-bit Android phones |
+| **`x86_64`** | `opentube-x86_64.apk` | `opentube-foss-x86_64.apk` | 64-bit emulators, Chromebooks & x86_64 TV boxes |
+| **`x86`** | `opentube-x86.apk` | `opentube-foss-x86.apk` | 32-bit x86 emulators & legacy tablets |
+| **Universal** | `opentube.apk` | `opentube-foss.apk` | Any compatible Android / Android TV device |
 
-> **Requirement:** Android 8.0 (API 26) or higher.
+> **Requirement:** Android 8.0 (API 26) through Android 17.
 
 ### Desktop Applications
 
-Desktop binaries are generated via the project's GitHub Actions build workflows for every release:
+Desktop binaries are published on [OpenTube Desktop Releases](https://github.com/Masthan008/OpenTube-Desktop/releases) (tagged releases and rolling `nightly` builds):
 
-- **Windows 10/11**: `OpenTube_windows_x64-setup.exe` or `OpenTube_windows_arm64-setup.exe`
-- **macOS (13+)**: `OpenTube_darwin_arm64.dmg` (Apple Silicon) or `OpenTube_darwin_x64.dmg` (Intel)
-- **Linux**: `OpenTube_linux_amd64.AppImage`, `.deb`, or `.rpm`
+- **Windows 10/11**: `Flow_<version>_windows_x64-setup.exe` or `Flow_<version>_windows_arm64-setup.exe`
+- **macOS (13+)**: `Flow_<version>_darwin_arm64.dmg` (Apple Silicon) or `Flow_<version>_darwin_x64.dmg` (Intel)
+- **Linux**: `Flow_<version>_linux_amd64.AppImage`, `Flow_<version>_linux_amd64.deb`, `Flow_<version>_linux_x86_64.rpm`, plus `aarch64` builds
 
 ---
 
