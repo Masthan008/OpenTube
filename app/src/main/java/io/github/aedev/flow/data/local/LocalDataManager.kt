@@ -13,6 +13,7 @@ import io.github.aedev.flow.data.model.Video
 import io.github.aedev.flow.data.profile.StoreScope
 import io.github.aedev.flow.data.wellbeing.DailyLimitStore
 import io.github.aedev.flow.ui.theme.CustomTheme
+import io.github.aedev.flow.ui.theme.DoomsdayEvent
 import io.github.aedev.flow.ui.theme.ThemeMode
 import io.github.aedev.flow.ui.theme.ThemeVariant
 import io.github.aedev.flow.ui.theme.canonicalFamily
@@ -224,7 +225,7 @@ class LocalDataManager
 
         val systemLightThemeMode: Flow<ThemeMode> =
             context.dataStore.data.map { prefs ->
-                parseThemeMode(prefs[SYSTEM_LIGHT_THEME_MODE], ThemeMode.DARK)
+                parseThemeMode(prefs[SYSTEM_LIGHT_THEME_MODE], DoomsdayEvent.defaultSlotThemeMode())
             }
 
         suspend fun setSystemLightThemeMode(mode: ThemeMode) {
@@ -235,7 +236,7 @@ class LocalDataManager
 
         val systemDarkThemeMode: Flow<ThemeMode> =
             context.dataStore.data.map { prefs ->
-                parseThemeMode(prefs[SYSTEM_DARK_THEME_MODE], ThemeMode.DARK)
+                parseThemeMode(prefs[SYSTEM_DARK_THEME_MODE], DoomsdayEvent.defaultSlotThemeMode())
             }
 
         suspend fun setSystemDarkThemeMode(mode: ThemeMode) {
@@ -256,11 +257,14 @@ class LocalDataManager
             context.dataStore.edit { prefs -> prefs[SYSTEM_DARK_THEME_VARIANT] = variant.name }
         }
 
-        /** A stored theme name as today's mode: retired palettes land on their successor, unknown names on [fallback]. */
+        /** A stored theme name as today's mode: retired palettes land on their successor, unknown or expired event names on [fallback]. */
         private fun parseThemeMode(
             raw: String?,
             fallback: ThemeMode,
-        ): ThemeMode = (ThemeMode.fromStored(raw) ?: fallback).canonicalFamily()
+        ): ThemeMode {
+            val resolved = (ThemeMode.fromStored(raw) ?: fallback).canonicalFamily()
+            return if (resolved == ThemeMode.DOOMSDAY && !DoomsdayEvent.isActive()) ThemeMode.DARK else resolved
+        }
 
         /** The dark slot never falls back to a light style. */
         private fun systemDarkFallbackVariant(raw: String?): ThemeVariant =
@@ -604,8 +608,9 @@ class LocalDataManager
                     prefs[THEME_VARIANT],
                     ThemeMode.storedDefaultVariant(prefs[THEME_MODE]) ?: ThemeVariant.DARK,
                 ).name
-            strings[SYSTEM_LIGHT_THEME_MODE.name] = parseThemeMode(prefs[SYSTEM_LIGHT_THEME_MODE], ThemeMode.DARK).name
-            strings[SYSTEM_DARK_THEME_MODE.name] = parseThemeMode(prefs[SYSTEM_DARK_THEME_MODE], ThemeMode.DARK).name
+            strings[SYSTEM_LIGHT_THEME_MODE.name] =
+                parseThemeMode(prefs[SYSTEM_LIGHT_THEME_MODE], DoomsdayEvent.defaultSlotThemeMode()).name
+            strings[SYSTEM_DARK_THEME_MODE.name] = parseThemeMode(prefs[SYSTEM_DARK_THEME_MODE], DoomsdayEvent.defaultSlotThemeMode()).name
             strings[SYSTEM_DARK_THEME_VARIANT.name] =
                 parseThemeVariant(prefs[SYSTEM_DARK_THEME_VARIANT], systemDarkFallbackVariant(prefs[SYSTEM_DARK_THEME_MODE])).name
             strings[CUSTOM_THEMES.name] = CustomThemeCodec.encodeList(readCustomThemes(prefs))

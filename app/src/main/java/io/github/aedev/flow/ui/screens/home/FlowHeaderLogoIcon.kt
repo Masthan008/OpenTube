@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -11,6 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.res.painterResource
+import io.github.aedev.flow.R
+import io.github.aedev.flow.ui.theme.DoomsdayEvent
 
 // SVG path data — a single unbreakable token, so the line-length rule cannot be satisfied by wrapping.
 @Suppress("ktlint:standard:max-line-length")
@@ -36,6 +40,15 @@ internal fun FlowHeaderLogoIcon(
     isDeepFlowActive: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    if (!isDeepFlowActive && DoomsdayEvent.isActive()) {
+        Image(
+            painter = painterResource(R.drawable.ic_doomsday_header_logo),
+            contentDescription = null,
+            modifier = modifier,
+        )
+        return
+    }
+
     val primaryColor = MaterialTheme.colorScheme.primary
     val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
 

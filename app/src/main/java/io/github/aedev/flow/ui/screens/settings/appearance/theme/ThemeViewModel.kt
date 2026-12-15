@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.aedev.flow.data.local.LocalDataManager
 import io.github.aedev.flow.ui.screens.settings.SettingsViewModel
 import io.github.aedev.flow.ui.theme.CustomTheme
+import io.github.aedev.flow.ui.theme.DoomsdayEvent
 import io.github.aedev.flow.ui.theme.ThemeCatalog
 import io.github.aedev.flow.ui.theme.ThemeCatalogEntry
 import io.github.aedev.flow.ui.theme.ThemeMode
@@ -46,8 +47,8 @@ data class ThemeSettings(
     val variant: ThemeVariant = ThemeVariant.DARK,
     val customThemes: List<CustomTheme> = emptyList(),
     val activeCustomId: String? = null,
-    val systemLightMode: ThemeMode = ThemeMode.DARK,
-    val systemDarkMode: ThemeMode = ThemeMode.DARK,
+    val systemLightMode: ThemeMode = DoomsdayEvent.defaultSlotThemeMode(),
+    val systemDarkMode: ThemeMode = DoomsdayEvent.defaultSlotThemeMode(),
     val systemDarkVariant: ThemeVariant = ThemeVariant.DARK,
 ) {
     val followsSystem: Boolean get() = mode == ThemeMode.SYSTEM
@@ -71,9 +72,12 @@ class ThemeViewModel
                 ThemeSettings(mode, variant, custom, active?.id, light, dark, darkVariant)
             }.asState(ThemeSettings())
 
-        /** Palettes on offer: Material You needs Android 12's wallpaper colours. */
+        /** Palettes on offer: Material You needs Android 12's wallpaper colours; Doomsday shows only while active. */
         val palettes: List<ThemeCatalogEntry> =
-            ThemeCatalog.palettes.filter { it.mode != ThemeMode.MATERIAL_YOU || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
+            ThemeCatalog.palettes.filter {
+                (it.mode != ThemeMode.MATERIAL_YOU || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) &&
+                    (it.mode != ThemeMode.DOOMSDAY || DoomsdayEvent.isActive())
+            }
 
         /** Every theme's swatch in every style, so switching style or slot never waits on a recompute. */
         val swatches: StateFlow<Map<ThemeVariant, Map<String, ThemeSwatch>>> =

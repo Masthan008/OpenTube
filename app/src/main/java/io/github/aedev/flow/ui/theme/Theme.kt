@@ -53,6 +53,7 @@ enum class ThemeMode {
     CYBERPUNK,
     ROYAL_GOLD,
     CREAM_LIGHT,
+    DOOMSDAY,
     MATERIAL_YOU,
     CUSTOM,
     LIGHT,
@@ -111,8 +112,8 @@ fun ThemeMode.canonicalFamily(): ThemeMode =
 
 fun ThemeMode.resolveSystemDefault(
     isSystemDark: Boolean,
-    systemLightThemeMode: ThemeMode = ThemeMode.DARK,
-    systemDarkThemeMode: ThemeMode = ThemeMode.DARK,
+    systemLightThemeMode: ThemeMode = DoomsdayEvent.defaultSlotThemeMode(),
+    systemDarkThemeMode: ThemeMode = DoomsdayEvent.defaultSlotThemeMode(),
 ): ThemeMode {
     if (this != ThemeMode.SYSTEM) return canonicalFamily()
 
@@ -122,8 +123,8 @@ fun ThemeMode.resolveSystemDefault(
 
 fun ThemeMode.isEffectivelyDark(
     isSystemDark: Boolean,
-    systemLightThemeMode: ThemeMode = ThemeMode.DARK,
-    systemDarkThemeMode: ThemeMode = ThemeMode.DARK,
+    systemLightThemeMode: ThemeMode = DoomsdayEvent.defaultSlotThemeMode(),
+    systemDarkThemeMode: ThemeMode = DoomsdayEvent.defaultSlotThemeMode(),
     themeVariant: ThemeVariant? = null,
 ): Boolean {
     if (this == ThemeMode.SYSTEM) return isSystemDark
@@ -160,8 +161,8 @@ fun FlowTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     themeVariant: ThemeVariant = ThemeVariant.DARK,
     customTheme: CustomTheme? = null,
-    systemLightThemeMode: ThemeMode = ThemeMode.DARK,
-    systemDarkThemeMode: ThemeMode = ThemeMode.DARK,
+    systemLightThemeMode: ThemeMode = DoomsdayEvent.defaultSlotThemeMode(),
+    systemDarkThemeMode: ThemeMode = DoomsdayEvent.defaultSlotThemeMode(),
     systemDarkThemeVariant: ThemeVariant = ThemeVariant.DARK,
     fontFamily: FontFamily = FlowFontFamily,
     content: @Composable () -> Unit,

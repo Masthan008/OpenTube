@@ -1,19 +1,20 @@
-# OpenTube v3.3.0
+# OpenTube v3.4.0
 
-**Release date:** 2026-12-11
+**Release date:** 2026-12-16
 **Status:** Stable
 **Developer:** Masthan Valli ([@Masthan008](https://github.com/Masthan008))
 
-Welcome to **OpenTube v3.3.0**!
-This major update brings all upstream Flow animations, gestures, player enhancements, music player modes, QuackJS on-device stream decoding, SABR PO tokens, and battery/memory optimizations together with OpenTube's **Share Together**, **Origin Island**, **OpenAnimation**, Android TV support, and permanent release signing.
+Welcome to **OpenTube v3.4.0 (Doomsday Limited Edition)**!
+This update introduces the temporary **Dec 18 Doomsday Event** theme, custom Doctor Doom × OpenTube branding, and a mobile-aspect-ratio opening launch animation — engineered to preserve all existing palettes (including classic **OpenTube Default Blue**) and automatically revert back to Blue on **December 24, 2026**.
 
-## What's New in OpenTube v3.3.0
+## What's New in OpenTube v3.4.0
 
-- **Animations, Gestures & UI Motion**:
-  - Tab fade-through transitions & shared artwork transitions (`SharedArtwork`), scroll-under translucent status bar headers, bottom navigation bar riding the player smoothly, unrestricted pinch-to-resize on the mini player, pull-up fine scrub strip, two-finger playback speed swipe, double-tap seek indicator pill, chapter haptic ticks, and selectable loading shimmer/pulse animations — seamlessly alongside **OpenAnimation** and **Origin Island**.
-- **Video Player, Home Previews & Live DVR**:
-  - Home muted card autoplay previews with interactive controls, full-width video card style, Save Video Frame as PNG, hold `Space` to play faster, audio-bar control card, Stable Volume, 30 fps limit, customizable action buttons & Share Sheet, full Live DVR window with behind-live chip & live scrub previews, threaded comments with creator heart avatars, and rich descriptions/posts/Shorts comments.
-- **Music Player & Discovery**:
-  - Immersive cover tap & full-screen cover with lyrics, Classic & Vintage button styles, customizable action bar, pause/play fade, pause between tracks, Spotify Canvas animated artwork, free OpenMusic similarity fallback & Discover endless radio, rich artist sections (Latest Release, Live Performances, Playlists, About), forming-shapes song recognition, and Spotify Exportify CSV playlist import.
-- **Streaming Engine, Privacy & Polish**:
-  - On-device `QuackJS` signature/n-parameter solver, Web & Mobile-Web homepage PO tokens for SABR, selectable stream client, customizable Discord Rich Presence & scrobble webhooks, up to 20 profiles, swipeable Explore categories, keyboard-free search & query corrections, and battery/memory optimizations.
+- **Temporary Doomsday Theme (Dec 14 – Dec 23, Auto-Reverts Dec 24)**:
+  - New Material 3 **Doomsday** palette featuring obsidian dark surfaces (`#070B08`), armored gunmetal neutrals, titanium typography, and luminous Doom emerald (`#2E9E3B` / `#1D761C`), complete with Light, Dark, and true-black AMOLED styles.
+  - Set as the temporary default during the Dec 18 launch window while keeping **OpenTube Default (Blue)** and all 26 existing palettes selectable in **Settings > Appearance > Theme** — default styling automatically returns to Blue starting December 24, 2026.
+- **Doomsday Mobile Launch Animation & Branding**:
+  - New full-screen 9:16 mobile-cropped Doomsday opening launch video (`res/raw/doomsday_opening.mp4`) encoded in baseline H.264 with zero B-frames for smooth forward-only hardware playback across Android 8–17.
+  - Synchronized cold-start splash handoff (`onRenderedFirstFrame`), deferred heavy UI mount until Frame 1 renders, pause-aware playback watchdog, and a centered **Skip** pill button at the bottom of the screen.
+  - Custom Doomsday app launcher icon, cold-start splash emblem, and automatic Header logo mark while the event is active.
+- **Compatibility & Testing**:
+  - Built upon all **v3.3.0** improvements (QuackJS stream decoding, SABR PO tokens, Share Together, Origin Island, Live DVR, and Material 3 expressive motion).

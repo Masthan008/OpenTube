@@ -1,0 +1,9 @@
+OPENTUBE CHANGE LOG
+VERSION: 3.4.0
+DATE: 2026-12-16
+STATUS: stable
+
+HIGHLIGHTS
+- Doomsday Limited Edition Theme: Added the Material 3 Doomsday palette (obsidian surfaces, armored titanium steel, and Doom emerald accents) as the temporary launch default through December 23, automatically reverting to OpenTube Default Blue on December 24 while keeping all palettes selectable anytime
+- Mobile Launch Video & Centered Skip: Added a 9:16 mobile-ratio Doomsday opening animation with zero-B-frame baseline hardware decoding, first-frame splash handoff, pause-aware watchdog, and a centered Skip button
+- Doomsday App Branding: Updated the default adaptive launcher icon, cold-start obsidian splash screen, and TopBar app emblem for the Dec 18 event window

@@ -45,6 +45,7 @@ import io.github.aedev.flow.ui.IncomingLinks
 import io.github.aedev.flow.ui.components.applock.AppLockScreen
 import io.github.aedev.flow.ui.components.profiles.ProfileSwitchingOverlay
 import io.github.aedev.flow.ui.components.shared.AppHaptics
+import io.github.aedev.flow.ui.components.shared.DoomsdayOpeningOverlay
 import io.github.aedev.flow.ui.components.shared.OpenTubeOpening
 import io.github.aedev.flow.ui.components.shared.OpenTubeOpeningReveal
 import io.github.aedev.flow.ui.components.shared.ProvideChannelGroupLabels
@@ -54,6 +55,7 @@ import io.github.aedev.flow.ui.components.shared.card.ProvideVideoCardState
 import io.github.aedev.flow.ui.screens.crash.CrashReportScreen
 import io.github.aedev.flow.ui.screens.playon.LocalPlayOn
 import io.github.aedev.flow.ui.screens.playon.PlayOnViewModel
+import io.github.aedev.flow.ui.theme.DoomsdayEvent
 import io.github.aedev.flow.ui.theme.FlowFontFamily
 import io.github.aedev.flow.ui.tv.FlowTvApp
 import io.github.aedev.flow.ui.tv.screens.TvProfileGate
@@ -137,12 +139,24 @@ internal fun FlowRoot(
 
         val playerPreferences = remember(applicationContext) { PlayerPreferences(applicationContext) }
         val openingEnabled by playerPreferences.openingAnimation.collectAsState(initial = true)
+        val useDoomsdayOpening = remember(appUiRoot) { DoomsdayEvent.isActive() && appUiRoot != AppUiRoot.TV }
         var opening by remember { mutableStateOf(!OpenTubeOpening.played && openingEnabled) }
-        var diveScale by remember { mutableFloatStateOf(if (opening) 1.14f else 1.0f) }
+        var openingFirstFrameRendered by remember { mutableStateOf(!opening || !useDoomsdayOpening) }
+        var diveScale by remember {
+            mutableFloatStateOf(
+                if (!opening) {
+                    1.0f
+                } else if (useDoomsdayOpening) {
+                    1.04f
+                } else {
+                    1.14f
+                },
+            )
+        }
 
-        LaunchedEffect(opening) {
-            if (opening) {
-                // Immediately take over from the system splash screen
+        LaunchedEffect(opening, useDoomsdayOpening) {
+            if (opening && !useDoomsdayOpening) {
+                // Vector opening takes over from system splash immediately.
                 splashController.contentReady = true
             }
         }
@@ -197,7 +211,7 @@ internal fun FlowRoot(
                                                     startSettings = startSettings,
                                                 )
                                             }
-                                        } else {
+                                        } else if (!opening || openingFirstFrameRendered) {
                                             ProvideChannelOrganizer {
                                                 FlowApp(
                                                     currentTheme = theme.themeMode,
@@ -234,16 +248,33 @@ internal fun FlowRoot(
                             if (showLock) AppLockScreen(appLock)
 
                             if (opening) {
-                                OpenTubeOpeningReveal(
-                                    onDive = { p ->
-                                        diveScale = 1.14f - 0.14f * (1f - (1f - p) * (1f - p))
-                                    },
-                                    onDone = {
-                                        OpenTubeOpening.played = true
-                                        opening = false
-                                        diveScale = 1.0f
-                                    },
-                                )
+                                if (useDoomsdayOpening) {
+                                    DoomsdayOpeningOverlay(
+                                        onFirstFrame = {
+                                            openingFirstFrameRendered = true
+                                            splashController.contentReady = true
+                                        },
+                                        onDive = { p ->
+                                            diveScale = 1.04f - 0.04f * (1f - (1f - p) * (1f - p))
+                                        },
+                                        onDone = {
+                                            OpenTubeOpening.played = true
+                                            opening = false
+                                            diveScale = 1.0f
+                                        },
+                                    )
+                                } else {
+                                    OpenTubeOpeningReveal(
+                                        onDive = { p ->
+                                            diveScale = 1.14f - 0.14f * (1f - (1f - p) * (1f - p))
+                                        },
+                                        onDone = {
+                                            OpenTubeOpening.played = true
+                                            opening = false
+                                            diveScale = 1.0f
+                                        },
+                                    )
+                                }
                             }
                         }
                     }

@@ -742,6 +742,34 @@ object FlowPalettes {
                             error = Color(0xFFFFB4AB),
                         ),
                 ),
+            ThemeMode.DOOMSDAY to
+                PalettePair(
+                    id = "doomsday",
+                    light =
+                        PaletteSeed(
+                            primary = Color(0xFF1D761C),
+                            onPrimary = Color(0xFFFFFFFF),
+                            secondary = Color(0xFF585855),
+                            background = Color(0xFFF4F6F4),
+                            surface = Color(0xFFE6ECE7),
+                            onSurface = Color(0xFF121813),
+                            onSurfaceVariant = Color(0xFF49554B),
+                            outline = Color(0xFFBAC5BC),
+                            error = Color(0xFFBA1A1A),
+                        ),
+                    dark =
+                        PaletteSeed(
+                            primary = Color(0xFF2E9E3B),
+                            onPrimary = Color(0xFF041607),
+                            secondary = Color(0xFFA4AAB2),
+                            background = Color(0xFF070B08),
+                            surface = Color(0xFF111713),
+                            onSurface = Color(0xFFE8ECE7),
+                            onSurfaceVariant = Color(0xFFA3B0A5),
+                            outline = Color(0xFF2F3B31),
+                            error = Color(0xFFEF5350),
+                        ),
+                ),
         )
 
     /** The palette behind [mode], or Flow Default for the modes that are not palettes themselves. */

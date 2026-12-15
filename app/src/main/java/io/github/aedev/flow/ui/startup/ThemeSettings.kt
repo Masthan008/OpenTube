@@ -12,6 +12,7 @@ import io.github.aedev.flow.ui.components.shared.LocalLoadingAnimation
 import io.github.aedev.flow.ui.components.shared.LocalMarqueeEnabled
 import io.github.aedev.flow.ui.components.shared.LocalSkeletonGradientEnabled
 import io.github.aedev.flow.ui.theme.CustomTheme
+import io.github.aedev.flow.ui.theme.DoomsdayEvent
 import io.github.aedev.flow.ui.theme.FlowFontFamily
 import io.github.aedev.flow.ui.theme.FlowTheme
 import io.github.aedev.flow.ui.theme.ThemeMode
@@ -25,8 +26,8 @@ data class ThemeSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val themeVariant: ThemeVariant = ThemeVariant.DARK,
     val customTheme: CustomTheme? = null,
-    val systemLightThemeMode: ThemeMode = ThemeMode.DARK,
-    val systemDarkThemeMode: ThemeMode = ThemeMode.DARK,
+    val systemLightThemeMode: ThemeMode = DoomsdayEvent.defaultSlotThemeMode(),
+    val systemDarkThemeMode: ThemeMode = DoomsdayEvent.defaultSlotThemeMode(),
     val systemDarkThemeVariant: ThemeVariant = ThemeVariant.DARK,
     val fontFamily: FontFamily = FlowFontFamily,
     val skeletonGradient: Boolean = false,

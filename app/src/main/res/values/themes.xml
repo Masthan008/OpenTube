@@ -17,8 +17,8 @@
          SplashController picks one of the styles below so each launch matches the app theme
          and launcher icon the user chose. -->
     <style name="Theme.Flow.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="windowSplashScreenBackground">@color/doomsday_splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_doomsday_launcher_foreground</item>
         <item name="postSplashScreenTheme">@style/Theme.Flow</item>
     </style>
 
@@ -42,7 +42,7 @@
     </style>
 
     <style name="Theme.Flow.Starting.Dark">
-        <item name="windowSplashScreenBackground">@color/splash_background_dark</item>
+        <item name="windowSplashScreenBackground">@color/doomsday_splash_background</item>
     </style>
     <style name="Theme.Flow.Starting.Dark.Play">
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_fg_flow_play</item>

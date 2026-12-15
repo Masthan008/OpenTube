@@ -17,8 +17,8 @@ class PaletteColorsTest {
     @Test
     fun `every palette in the picker has a seed and every seed is in the picker`() {
         val catalogued = ThemeCatalog.palettes.map { it.mode }.filterNot { it == ThemeMode.MATERIAL_YOU }
-        assertThat(catalogued).hasSize(26)
-        assertThat(catalogued.map { FlowPalettes.forMode(it).id }.toSet()).hasSize(26)
+        assertThat(catalogued).hasSize(27)
+        assertThat(catalogued.map { FlowPalettes.forMode(it).id }.toSet()).hasSize(27)
     }
 
     @Test
@@ -73,6 +73,7 @@ class PaletteColorsTest {
             ThemeMode.CYBERPUNK,
             ThemeMode.ROYAL_GOLD,
             ThemeMode.CREAM_LIGHT,
+            ThemeMode.DOOMSDAY,
         ).forEach { mode ->
             listOf(ThemeVariant.LIGHT, ThemeVariant.DARK).forEach { variant ->
                 val c = FlowPalettes.forMode(mode).colorsFor(variant)

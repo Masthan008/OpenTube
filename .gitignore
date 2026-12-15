@@ -54,3 +54,7 @@ Flow-desktop/
 
 # macOS Finder metadata
 .DS_Store
+
+# Raw Doomsday VFX source & lossless PNG archives (transcoded assets live in app/src/main/res/raw/)
+/Doom/
+/doom/

@@ -1448,6 +1448,8 @@
     <string name="theme_desc_sage">Muted forest green that stays calm and soft.</string>
     <string name="theme_desc_caffeine">Coffee tones balanced with cream and espresso.</string>
     <string name="theme_desc_claude">Warm clay accents on paper-like surfaces.</string>
+    <string name="theme_name_doomsday" translatable="false">Doomsday</string>
+    <string name="theme_desc_doomsday">Obsidian darks, armored steel, and luminous Doom emerald.</string>
     <!-- Content Settings -->
     <string name="content_settings_title">Content Settings</string>
     <string name="content_settings_header_display">Display</string>
